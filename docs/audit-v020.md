@@ -1,0 +1,12 @@
+# Audit of 0.2.0 before Foundations of Power
+Base: fa5b17926d89c594b3fb5d3899943c9887e194d8. Source snapshot audited; 40/40 original tests passed before modifications.
+
+- The 242 map entries were initialized as economic actors with political status; sovereign/dependent distinction already existed. National production, trade and GDP moved, but the foreign model had relatively homogeneous aggregate rules and GDP was differently derived from the player's economy.
+- The map used clipped rectangles, sample-grid area/overlap, limited multipart accuracy. Port coordinates and transit paths were schematic, and an example route could run inland. Natural Earth 1:50m is not a cadastral or demographic raster.
+- Physical stock and cash ledgers existed, but highly simplified production, government spending, farm cycles and migration constrained growth. Debt did not reflect an explicit arrears ledger; liquidity exhaustion was labeled default.
+- The most important growth bottleneck was demographic and industrial scale, not simply the ranking formula. Player GDP used a narrow commodity model, limited workforce and expansion, while large AI countries started with huge aggregate GDP. Migration did not create sustainable employment/housing growth. Merely increasing diplomatic points would produce a false path to power.
+- The player had separate regional stocks, vessels, shipments, contracts and laws; foreign shipment routing and private firms were abstract, treaty terms limited. No Windows executable, multiple local campaigns or autosave UI existed.
+- The original v0.2 report had zero world leaders among 100 tested campaigns; this does not mathematically prove impossibility. The original scripted strategies were narrow and lacked sustainable compound growth.
+- Replayed a 20-case matched subset through 200 years: 12/20 ever-default, 0/20 ending below 80% food coverage, best terminal rank 224, 18/20 delivered cargo, median population 21,788. Raw results: foundations-baseline-20.json. The default definitions and production models change in 0.3, so results are not an identical economic experiment.
+- Changes address geometry, new physical recipes, seeds/seasonality, skill/housing constraints, actual migration source, taxes/arrears, private construction, service exports with buyer cash, and absolute/relative power. No rank bonuses for successful trades.
+- Exploit checks include finite bank balance, cargo interception/delivery, bounded debts, actual geographic overlap, treaty duplication, separate stock. They do not prove the absence of all exploits.

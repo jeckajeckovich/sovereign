@@ -1,0 +1,41 @@
+"""Package official, pinned Windows x64 Electron. No installer or code signing."""
+import argparse, hashlib, pathlib, shutil, urllib.request, zipfile
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+VERSION='45.8.3'
+ASSET=f'electron-v{VERSION}-win32-x64.zip'
+EXPECTED='ecd177071a451c969516cc945187ea1c9dcd5c95804c852081e8d36a994c7600'
+OUT=ROOT/'release'
+def digest(p):
+    h=hashlib.sha256()
+    with p.open('rb') as f:
+        for b in iter(lambda:f.read(1024*1024),b''): h.update(b)
+    return h.hexdigest()
+p=argparse.ArgumentParser();p.add_argument('--runtime',type=pathlib.Path);p.add_argument('--stage',type=pathlib.Path,default=OUT/'stage');args=p.parse_args()
+OUT.mkdir(exist_ok=True)
+runtime=args.runtime or OUT/ASSET
+if not runtime.exists():
+    urllib.request.urlretrieve(f'https://github.com/electron/electron/releases/download/v{VERSION}/{ASSET}',runtime)
+if digest(runtime)!=EXPECTED: raise SystemExit('Electron SHA-256 mismatch')
+stage=args.stage/'SOVEREIGN-0.3.0'
+if stage.exists(): shutil.rmtree(stage)
+stage.mkdir(parents=True)
+with zipfile.ZipFile(runtime) as z: z.extractall(stage)
+(stage/'electron.exe').rename(stage/'SOVEREIGN.exe')
+res=stage/'resources';(res/'default_app.asar').unlink(missing_ok=True)
+a=res/'app';a.mkdir()
+for f in (ROOT/'desktop').glob('*'):
+    if f.is_file(): shutil.copy2(f,a/f.name)
+shutil.copy2(ROOT/'dist/index.html',a/'index.html')
+for src,dest in [(ROOT/'docs/data.md','DATA-LICENSES.md'),(ROOT/'docs/release-notes-0.3.0.md','README-RU-EN.md')]:
+    if src.exists(): shutil.copy2(src,stage/dest)
+# retain bundled third-party Electron/Chromium licenses
+for mod in ['polygon-clipping','splaytree','robust-predicates']:
+    for f in (ROOT/'node_modules'/mod).glob('LICENSE*'):
+        shutil.copy2(f,stage/(mod+'-'+f.name))
+archive=OUT/'SOVEREIGN-0.3.0-Windows-x64-Portable.zip'
+with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
+    for f in sorted(stage.rglob('*')):
+        if f.is_file(): z.write(f,f.relative_to(stage.parent))
+html=OUT/'SOVEREIGN-0.3.0.html';shutil.copy2(ROOT/'dist/index.html',html)
+(OUT/'SHA256SUMS.txt').write_text(''.join(f'{digest(f)}  {f.name}\n' for f in [archive,html]),encoding='utf8')
+print(archive,archive.stat().st_size,digest(archive))

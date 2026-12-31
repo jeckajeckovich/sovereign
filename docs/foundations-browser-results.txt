@@ -1,0 +1,74 @@
+clicked #sandboxGame 
+clicked #negotiate Государство основано
+founded
+clicked [data-tab=region] Государство основано
+clicked #build Строительство начато
+clicked #build Строительство начато
+clicked [data-tab=trade] Строительство начато
+clicked #send Поставка: проверьте запасы, деньги, порт, горючее и свободное судно
+clicked [data-tab=finance] Поставка: проверьте запасы, деньги, порт, горючее и свободное судно
+clicked [data-law=education] Реформа принята
+clicked [data-tab=diplomacy] Реформа принята
+clicked #treaty Договор заключён
+clicked [data-tab=territory] Договор заключён
+clicked #preview Договор заключён
+clicked #negotiate Территориальная сделка
+clicked [data-tab=decisions] Территориальная сделка
+clicked #previewDecision Территориальная сделка
+clicked #confirmDecision Ставка изменена
+clicked #menu Сохранено
+clicked #loadGame Сохранено
+clicked [data-load-id] Кампания загружена
+reloaded Test Republic
+layout 1920 1080 {
+  map: {
+    x: 103,
+    y: 235,
+    width: 1390,
+    height: 640,
+    top: 235,
+    right: 1493,
+    bottom: 875,
+    left: 103
+  },
+  side: {
+    x: 1510,
+    y: 136,
+    width: 410,
+    height: 915,
+    top: 136,
+    right: 1920,
+    bottom: 1051,
+    left: 1510
+  },
+  width: 1920
+}
+layout 2560 1440 {
+  map: {
+    x: 117,
+    y: 240,
+    width: 1946,
+    height: 1000,
+    top: 240,
+    right: 2063,
+    bottom: 1240,
+    left: 117
+  },
+  side: {
+    x: 2080,
+    y: 141,
+    width: 480,
+    height: 1275,
+    top: 141,
+    right: 2560,
+    bottom: 1416,
+    left: 2080
+  },
+  width: 2560
+}
+clicked #continueGame Кампания загружена
+continue after restart Test Republic
+clicked #menu Кампания загружена
+clicked #observerGame Кампания загружена
+observer Observer
+errors []

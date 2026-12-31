@@ -1,0 +1,43 @@
+name: Windows Alpha Release
+on:
+  push:
+    branches: [main]
+    paths: [package.json, '.github/workflows/windows-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sovereign-windows-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: python scripts/package-windows.py
+      - name: Windows executable smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "release/stage/SOVEREIGN-0.3.0/SOVEREIGN.exe" -ArgumentList "--qa" -PassThru
+          if (!$p.WaitForExit(90000)) { $p.Kill(); throw "Windows smoke timed out" }
+          if ($p.ExitCode -ne 0) { throw "Windows smoke failed: $($p.ExitCode)" }
+      - name: Publish immutable prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          if ((Get-Content package.json | ConvertFrom-Json).version -ne "0.3.0") { throw "Wrong version" }
+          gh release view v0.3.0 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Release already exists; leaving assets untouched"; exit 0 }
+          gh release create v0.3.0 release/SOVEREIGN-0.3.0-Windows-x64-Portable.zip release/SOVEREIGN-0.3.0.html release/SHA256SUMS.txt --title "0.3.0 Alpha — Foundations of Power" --notes-file docs/release-notes-0.3.0.md --prerelease --target $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }

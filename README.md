@@ -1,38 +1,24 @@
 # SOVEREIGN: Road to Supremacy
+**0.3.0 Alpha — Foundations of Power**. Modern alternate scenario, 2027.
 
-**0.2.0 Alpha — Living World** · альтернативный современный мир, старт 2027.
-
-Основывайте собственное государство на реальной карте Земли, выбирайте площадь, согласовывайте территориальные условия, управляйте региональными запасами, производством, флотом, бюджетом и международными отношениями.
-
-## Играть
-Откройте [dist/index.html](dist/index.html) после скачивания файла в современном браузере (двойной щелчок). Это автономная сборка, включающая весь код и географические данные; без API, серверов, аккаунта и сетевых запросов.
-
-1. Выберите страну, координаты и размеры территории, пересчитайте участок.
-2. Укажите название, цвет флага и условия покупки, аренды или автономии. В песочнице переговоры не нужны. При контрпредложении подтвердите новую сумму.
-3. Стройте в конкретном регионе, управляйте запасами, флотом и поставками, казной и законами.
-4. Для течения времени выберите скорость или нажмите «+ месяц». Сохраняйте игру в JSON; загружайте сохранения v2.
-
-GitHub Pages: статическую сборку можно публиковать из ветки `gh-pages`, корневая папка `/(root)` (Settings → Pages → Build and deployment → Deploy from a branch). URL после активации: https://jeckajeckovich.github.io/sovereign/
-
-## Разработка
-Требуется Node.js 22+ (JSON imports, node:test). В каталоге репозитория:
+## Играть / Play
+[GitHub Releases](https://github.com/jeckajeckovich/sovereign/releases) — Windows x64 portable ZIP and autonomous HTML when published. Extract all ZIP contents, launch SOVEREIGN.exe. Offline; no account/API. See [launch instructions and caveats](docs/release-notes-0.3.0.md).
+For source checkout: Node.js 22+, Python 3.
 ```sh
 npm ci
-npm run build
 npm test
-npm run simulate
-npm run start
+npm run build
+npm run package:windows
 ```
-`npm run simulate` — 100 кампаний по 100 лет. `npm run simulate:legacy` воспроизводит 0.1.0. 
-Автоматизация браузера (не нужна для игры): `node scripts/browser-living.mjs` с Playwright и Chromium.
+Open dist/index.html for browser version. Package script verifies and wraps official Windows Electron runtime; builds an unsigned portable ZIP and checksums in release/.
+`npm run simulate:foundations` runs 200 campaigns, 200 years; SIM_COUNT, SIM_MONTHS and SIM_WORKERS can override.
+`npm run simulate` is the older 0.2 strategy driver and is not directly equivalent to the baseline snapshots.
+- [0.2 audit](docs/audit-v020.md)
+- [0.3 release notes](docs/release-notes-0.3.0.md)
+- [Data and licenses](docs/data.md)
+- [0.2 test report](docs/testing-living.md)
+- [0.2 matched baseline](docs/foundations-baseline-20.json)
+No paid infrastructure. Game estimates are not geopolitical or legal facts.
 
-## Документация
-- [Аудит версии 0.1](docs/audit-v010.md)
-- [Реализованные механики, архитектура, ограничения и 0.3](docs/living-world.md)
-- [Результаты тестирования 0.2](docs/testing-living.md)
-- [100 кампаний: полные данные](docs/living-simulation.json)
-- [Базовый отчёт 0.1](docs/simulation-results.json)
-- [Источники и лицензии](docs/data.md)
-- [Исследование конкурентов](docs/research.md)
-
-Alpha — не сбалансированная и не юридически точная геополитическая модель. Географическая экономика и сделки являются модельными оценками. Старый движок сохранён для регрессионных проверок; сохранения 0.1 не совместимы.
+- [0.3 test report](docs/testing-foundations.md)
+- [200 campaigns, raw data](docs/foundations-simulation.json)

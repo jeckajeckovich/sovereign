@@ -34,3 +34,9 @@ eb02ecc86c82004fccbf979058bfabbbd6c2d07968c7844d38eb1c9152d2ffc9  ne-lakes.geojs
 - `scripts/prepare-living-map.py` получает локальный исходный GeoJSON (первый аргумент), сохраняет исходные города/реки/озёра 1:110m и подставляет упрощённые 1:50m государства. Площадь оценочная, population/GDP — поля POP_EST/GDP_MD Natural Earth, не текущие данные 2027 г.
 - Геометрия слегка упрощена, используется только как игровой контур. Климат, ресурсы, риск, плотность населения участка и портовый потенциал — вычисленные оценки, не реальные растры. OSM или платные карты не используются.
 - esbuild (MIT): https://github.com/evanw/esbuild/blob/main/LICENSE.md, только сборка, не внешний сервис. Источники игровых справочников и исходное исследование остаются в предыдущих разделах.
+
+## 0.3.0 — Foundations
+- Natural Earth 1:10m Ports v5.1.2: https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_ports.geojson (public domain). 1,081 source features; 1,079 linked to a polity in the game. Generated data/navigation.json using scripts/prepare-navigation.mjs (local source file). Ports are real mapped points, but ownership/nearest port assignment, estimated coast proxies, capacity, land masking, channel costs and maritime routing are game approximations. 38,273 water nodes at 1° resolution with sampled edges; explicit Suez, Panama, Gibraltar, Bab-el-Mandeb, Danish Straits and Malacca transit thresholds. Not navigation-grade. Narrow straits and small islands can be missed; foreign-foreign trade remains aggregated.
+- polygon-clipping 0.15.7 (MIT), splaytree (MIT), robust-predicates (Unlicense): licenses in node_modules and packaged distribution.
+- Electron 45.8.3 Windows x64 official runtime, MIT plus bundled Chromium third-party notices retained, https://github.com/electron/electron/releases/tag/v45.8.3. Runtime SHA-256 ecd177071a451c969516cc945187ea1c9dcd5c95804c852081e8d36a994c7600.
+- No paid API, web hosting or network service required at runtime.
