@@ -27,3 +27,10 @@ SHA-256 исходных GeoJSON:
 55aa4497405afc07cdc931b7fbe062c4d6693ba2a550c0d24899953f5d507c8d  ne-rivers.geojson
 eb02ecc86c82004fccbf979058bfabbbd6c2d07968c7844d38eb1c9152d2ffc9  ne-lakes.geojson
 ~~~
+
+## 0.2.0 — карта Living World
+- Natural Earth, Admin 0 Countries, 1:50m, pinned v5.1.2: https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_admin_0_countries.geojson
+- Natural Earth terms of use / public domain: https://www.naturalearthdata.com/about/terms-of-use/
+- `scripts/prepare-living-map.py` получает локальный исходный GeoJSON (первый аргумент), сохраняет исходные города/реки/озёра 1:110m и подставляет упрощённые 1:50m государства. Площадь оценочная, population/GDP — поля POP_EST/GDP_MD Natural Earth, не текущие данные 2027 г.
+- Геометрия слегка упрощена, используется только как игровой контур. Климат, ресурсы, риск, плотность населения участка и портовый потенциал — вычисленные оценки, не реальные растры. OSM или платные карты не используются.
+- esbuild (MIT): https://github.com/evanw/esbuild/blob/main/LICENSE.md, только сборка, не внешний сервис. Источники игровых справочников и исходное исследование остаются в предыдущих разделах.
