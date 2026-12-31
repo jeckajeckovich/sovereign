@@ -1,0 +1,29 @@
+# Данные и лицензии
+
+**Natural Earth v5.1.2**, публичное достояние ([Terms of Use](https://www.naturalearthdata.com/about/terms-of-use/)). Данные скачаны 31.12.2026 из тегированной версии репозитория [natural-earth-vector](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson). В проекте компактный преобразованный JSON: координаты округлены до 0.001°, оставлены только необходимые поля. Атрибуция на карте. Исходные данные повторно не распространяются отдельными файлами; исходные ссылки зафиксированы.
+
+| Набор | Количество | Источник |
+|---|---:|---|
+| Countries 1:110m | 177 объектов | [ne_110m_admin_0_countries.geojson](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_admin_0_countries.geojson) |
+| Populated Places Simple 1:110m | 243 города | [ne_110m_populated_places_simple.geojson](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_populated_places_simple.geojson) |
+| Rivers and lake centerlines 1:110m | 13 объектов | [ne_110m_rivers_lake_centerlines.geojson](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_rivers_lake_centerlines.geojson) |
+| Lakes 1:110m | 24 объектов | [ne_110m_lakes.geojson](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_lakes.geojson) |
+
+NE отображает фактическое разграничение по своей политике, не юридическое признание государств ([Admin 0 countries](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/)). Мелкие государства могут отсутствовать при данном масштабе. POP_EST / GDP_MD — оценки из исходного датасета, не текущие данные 2027. DEM, EEZ, высокодетальные границы, актуальная климатология, месторождения и сетка морских маршрутов пока не используются.
+
+## Вымышленные данные
+10 сценарных географических якорей привязаны к реально существующим островам/прибрежным регионам. Размер предлагаемых участков, исходное население, вероятность рисков, плодородность, пресная вода, месторождения, стоимость и юридические сделки **смоделированы для игры**. Координаты портов — приблизительные привязки к реальным портовым городам; расстояния — геодезические приближения. Не являются реальными предложениями, земельным кадастром, ресурсной разведкой или политической рекомендацией.
+
+## Прочие материалы
+Исходный код, оформление, игровые тексты, правила и расчётные параметры созданы для SOVEREIGN; нет чужих игровых ассетов, картинок, музыки или кода. Runtime-зависимостей нет. NE public domain не определяет лицензию оригинального кода: в приватном проекте права остаются у владельца; публичная лицензия исходников не назначена без его решения.
+
+## Воспроизведение
+Сохранить четыре GeoJSON по ссылкам выше как `ne-countries.geojson`, `ne-places.geojson`, `ne-rivers.geojson`, `ne-lakes.geojson` в один каталог. Из корня проекта: `python3 scripts/prepare-map.py /path/to/data`, затем `npm run build`. Данные уже включены, загрузка для обычного запуска не нужна.
+
+SHA-256 исходных GeoJSON:
+~~~
+6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f  ne-countries.geojson
+0dbd25c9ad8bd797ddf164b067f563be5c16be2c002254eb594862377963f9dc  ne-places.geojson
+55aa4497405afc07cdc931b7fbe062c4d6693ba2a550c0d24899953f5d507c8d  ne-rivers.geojson
+eb02ecc86c82004fccbf979058bfabbbd6c2d07968c7844d38eb1c9152d2ffc9  ne-lakes.geojson
+~~~
