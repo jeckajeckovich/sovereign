@@ -40,12 +40,26 @@ export function processSites(s,r,k,b,rate,reserve,roads){
    ship(cargo,true);
   }
   const batch={},inputs=Object.entries(b.recipe.in);
-  let scale=Math.min(b.recipe.rate,max/inputs.reduce((a,[,q])=>a+q,0));
+  // Different spoilage rates break fixed recipe ratios in transit.
+  // Refill the missing ingredient even when another bin is full.
+  const buffered={}
+  let target=(months+1)*b.recipe.rate
   for(const [g,q] of inputs){
-   const incoming=x.loads.reduce((a,v)=>a+(v.out?0:v.cargo[g]||0),0);
-   scale=Math.min(scale,Math.max(0,r.stock[g]-reserve(g))/q,Math.max(0,(months+1)*b.recipe.rate-(incoming+(x.bin[g]||0))/q));
+   buffered[g]=(x.bin[g]||0)+x.loads.reduce((a,v)=>a+(v.out?0:v.cargo[g]||0),0)
+   target=Math.min(target,(buffered[g]+Math.max(0,r.stock[g]-reserve(g)))/q)
   }
-  if(scale>0){for(const [g,q] of inputs){batch[g]=Math.min(r.stock[g],q*scale);r.stock[g]-=batch[g]}ship(batch,false)}
+  let total=0
+  for(const [g,q] of inputs){
+   const need=Math.min(Math.max(0,target*q-buffered[g]),q*b.recipe.rate)
+   if(need>1e-9){batch[g]=need;total+=need}
+  }
+  if(total>0&&max>0){
+   for(const g in batch){
+    batch[g]=Math.min(r.stock[g],batch[g]*Math.min(1,max/total))
+    r.stock[g]-=batch[g]
+   }
+   ship(batch,false)
+  }
  }
  return {made,used,count};
 }

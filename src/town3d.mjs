@@ -167,6 +167,7 @@ if(home&&index%3===1){
  }
  function mute(){r.hideCoach=true;hidden=true;$('#coach').hidden=true;root.querySelectorAll('.goal').forEach(x=>x.classList.remove('goal'))}
  function skip(){r.lessonIndex=lesson+1;if(++lesson>=steps.length)mute();else coach()}
+ $('#skip').title=t('Пропустить этап','Skip step');$('#mute').title=t('Отключить обучение','End tutorial');
  $('#skip').onclick=skip;$('#mute').onclick=mute;
  const lines=[];for(let i=-54;i<=54;i+=3)for(let j=-54;j<54;j++)for(let a of [0,1])for(let b of [0,1]){
  const x=a?i:j+b,z=a?j+b:i;lines.push(x,H(x,z)+.12,z)}
@@ -294,6 +295,7 @@ if(home&&index%3===1){
  const trucks=new T.Group();scene.add(trucks);let clock=0;
 let bench=null;
  $('#test').onclick=()=>{
+ if(bench)return
  const dialog=document.createElement('dialog');root.append(dialog);
  dialog.innerHTML='<p></p><select><option>100</option><option>500</option><option>1000</option></select><button>Start</button><button>×</button>';
  const c=gl.getContext(),ext=c.getExtension('WEBGL_debug_renderer_info');
@@ -303,14 +305,24 @@ let bench=null;
  let n=+dialog.querySelector('select').value;dialog.close();playing=false;$('#run3').textContent='▶';
  const group=new T.Group();scene.add(group);home();zoom=184;
  for(let i=0;i<n;i++)model(['housing','farm','office','clinic','mill'][i%5],(i%32-15.5)*5,(Math.floor(i/32)-Math.floor(n/64))*5,0,1,i);
- flush(group);town.visible=false;preview.visible=false;bench={group,n,start:performance.now(),frames:0};
+ flush(group);town.visible=false;preview.visible=false;gl.shadowMap.needsUpdate=true;
+ bench={group,n,start:performance.now(),frames:0,intervals:[]};
  };dialog.showModal()
  };
  function frame(now){if(closed)return;requestAnimationFrame(frame);const dt=Math.min(.08,(now-last)/1000);last=now;frames++;if(now-since>1000){$('#fps3').textContent=Math.round(frames*1000/(now-since))+' FPS';since=now;frames=0}
  if(bench){
  cam.position.set(150*Math.sin(now*.0006),150,150*Math.cos(now*.0006));cam.lookAt(0,0,0);gl.render(scene,cam);
- const elapsed=performance.now()-bench.start;bench.frames++;
- if(elapsed>=10000){const ms=elapsed/bench.frames;$('#test').textContent=bench.n+' · '+(1000/ms).toFixed(1)+' FPS · '+ms.toFixed(1)+' ms';clear(bench.group);scene.remove(bench.group);town.visible=preview.visible=true;bench=null;home()}
+ const stamp=performance.now(),elapsed=stamp-bench.start
+ if(bench.prev)bench.intervals.push(stamp-bench.prev)
+ bench.prev=stamp;bench.frames++;
+ if(elapsed>=10000){const ms=elapsed/bench.frames;$('#test').textContent=bench.n+' · '+(1000/ms).toFixed(1)+' FPS · '+ms.toFixed(1)+' ms';const times=bench.intervals.sort((a,b)=>a-b)
+ const result=document.createElement('dialog');root.append(result)
+ const details=document.createElement('p')
+ details.textContent=$('#test').textContent+' · '+canvas.width+' × '+canvas.height+' · '+$('#quality3').value+
+ ' · P95 '+(times[Math.floor(times.length*.95)]?.toFixed(1)??'—')+' ms · '+gl.info.render.calls+t(' вызовов',' draw calls')+' · '+gl.info.render.triangles+t(' треугольников',' triangles')
+ const done=document.createElement('button');done.textContent='OK';done.onclick=()=>result.close()
+ result.append(details,done);result.onclose=()=>result.remove();result.showModal()
+ gl.shadowMap.needsUpdate=true;clear(bench.group);scene.remove(bench.group);town.visible=preview.visible=true;bench=null;home()}
  return}
  if(playing&&now>next){advance();next=now+2400}
  move((keys.has('KeyD')-keys.has('KeyA'))*dt*dist*.48,(keys.has('KeyS')-keys.has('KeyW'))*dt*dist*.48);yaw+=(keys.has('KeyE')-keys.has('KeyQ'))*dt;

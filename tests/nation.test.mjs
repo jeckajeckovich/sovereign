@@ -125,3 +125,14 @@ test('all four utility corridors follow road detours, disconnection and restorat
  r.sites[2].closed=false
  assert.deepEqual(read(),[1,1,1,1])
 })
+test('a full fuel bin cannot prevent delivery of missing wheat to a mill',async()=>{
+ const {processSites}=await import('../src/freight.mjs')
+ const {BUILDINGS}=await import('../src/foundation-data.mjs')
+ const s=make(),r=s.regions[0],a=r.center
+ const mill={point:[a[0]+.001,a[1]],route:[a,[a[0]+.001,a[1]]],type:'mill',bin:{fuel:3.75,wheat:0}}
+ r.sites=[mill];r.stock.wheat=150;r.stock.fuel=0
+ processSites(s,r,'mill',BUILDINGS.mill,0,()=>50,network(r))
+ assert.deepEqual(mill.loads[0].cargo,{wheat:100})
+ assert.equal(r.stock.wheat,50)
+ assert.equal(mill.bin.fuel,3.75)
+})
