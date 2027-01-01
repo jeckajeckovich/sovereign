@@ -49,7 +49,7 @@ if qa.exists():
             rel=str(f.relative_to(qa)).replace('\\','/')
             if rel.endswith('.json.gz'): z.writestr(rel[:-3],gzip.decompress(f.read_bytes()))
             else: z.write(f,rel)
-        for name in ['audit-v030.md','testing-rise.md','meridian-rise-replay.json','rise-simulation.json','rise-active-strategy.json','rise-comparison.json']:
+        for name in ['audit-v030.md','testing-rise.md','meridian-rise-replay.json','rise-simulation.json','rise-active-strategy.json','rise-comparison.json','rise-observer.json']:
             f=ROOT/'docs'/name
             if f.exists(): z.write(f,name)
     assets.append(playtest)

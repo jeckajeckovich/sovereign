@@ -23,3 +23,17 @@ test('private working capital uses household savings and records a loan, with no
  tick(s);assert.ok(r.last.householdInvestment>0);assert.ok(r.householdDebt>0);assert.ok(r.employment>0);balance(s);
  const loaded=restore(serialize(s));assert.equal(loaded.regions[0].householdDebt,r.householdDebt);assert.equal(serialize(loaded),serialize(s));
 });
+test('idle factories do not charge full staffed payroll when their material inputs are unavailable',()=>{
+ const s=make(),r=s.regions[0];r.buildings.steelworks=5;
+ for(const g of ['ore','coal']){s.ledger.sink[g]+=r.stock[g];r.stock[g]=0;}
+ const capacity=regionMetrics(r).jobs;tick(s);
+ assert.ok(r.last.plannedJobs<capacity);assert.equal(r.last.production.steel,0);
+ assert.ok(r.employment<=r.last.plannedJobs+1e-6);balance(s);
+});
+test('archipelago has separate regional inventories and conserved territorial transfer',()=>{
+ const p=previewParcel(14.35,35.93,40,30,'MLT');assert.ok(p?.parts.length>=2);
+ const s=createGame({parcel:p,mode:'sandbox',seed:2,capital:20e6});
+ assert.ok(s.regions.length>=2);assert.notEqual(s.regions[0].stock,s.regions[1].stock);
+ const area=s.regions.reduce((n,r)=>n+r.area,0);assert.ok(Math.abs(area-p.area)<.001);
+ tick(s,2);balance(s);assert.equal(serialize(restore(serialize(s))),serialize(s));
+});
