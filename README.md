@@ -1,8 +1,8 @@
 # SOVEREIGN: Road to Supremacy
-**0.4.1 Alpha — Gameplay & Visual Overhaul**. Modern alternate scenario, 2027.
+**0.5.0 Alpha — From Settlement to Empire**. Modern alternate scenario, 2027.
 
 ## Играть / Play
-[GitHub Releases](https://github.com/jeckajeckovich/sovereign/releases) — Windows x64 portable ZIP and autonomous HTML when published. Extract all ZIP contents, launch SOVEREIGN.exe. Offline; no account/API. See [launch instructions and caveats](docs/release-notes-0.4.1.md).
+[GitHub Releases](https://github.com/jeckajeckovich/sovereign/releases) — Windows x64 portable ZIP and autonomous HTML when published. Extract all ZIP contents, launch SOVEREIGN.exe. Offline; no account/API. See [launch instructions and caveats](docs/release-notes-0.5.0.md).
 For source checkout: Node.js 22+, Python 3.
 ```sh
 npm ci

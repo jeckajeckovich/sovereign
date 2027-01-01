@@ -16,11 +16,17 @@ test('guide uses completed actual construction, not selection or queue',()=>{
 });
 test('guide and forecasts are read-only for simulation, identify missing materials and water',()=>{
  const s=make(),r=s.regions[0],g=startingGuide(s);const k=Object.keys(BUILDINGS.farm.materials)[0];r.stock[k]=0;r.waterCoverage=.3;
- const prior=serialize(s);assert.ok(buildStatus(s,r,'farm').missing.some(x=>x.key===k));assert.ok(foodDays(r)>=0);assert.ok(advisorItems(s,r,t).some(x=>x.build==='water'));assert.equal(lessonList(s,r,g,t).length,10);assert.equal(developmentPaths(s,r,t).length,5);assert.equal(serialize(s),prior);
+ const prior=serialize(s);assert.ok(buildStatus(s,r,'farm').missing.some(x=>x.key===k));assert.ok(foodDays(r)>=0);assert.ok(advisorItems(s,r,t).some(x=>x.build==='water'));assert.equal(lessonList(s,r,g,t).length,14);assert.equal(developmentPaths(s,r,t).length,5);assert.equal(serialize(s),prior);
 });
 test('all specialized tutorials reference functional sections and are separable',()=>{
  const s=make(),r=s.regions[0];for(const kind of ['foundation','construction','trade','finance','diplomacy','military']){const g=startingGuide(s,kind),l=lessonList(s,r,g,t);assert.ok(l.length&&l.every(x=>x.title&&x.instruction&&x.tab));}
 });
 test('national goals do not create money, resource or prestige',()=>{
  const s=make(),r=s.regions[0],prev=serialize(s);const goals=developmentPaths(s,r,t);assert.ok(goals.some(x=>x[3].some(y=>!y[1])));assert.equal(serialize(s),prev);
+});
+test('manual projects reserve cargo, reject overlaps, preserve balances on cancellation and completion',()=>{
+ const s=make(),r=s.regions[0],a={type:'build',point:r.center,building:'housing',rot:1};
+ assert.ok(act(s,a).ok);const x=r.queue[0];assert.ok(x.cargo.boards>0);assert.ok(audit(s).relative<1e-8);
+ assert.equal(act(s,a).ok,false);assert.ok(act(s,{type:'stopSite',id:x.siteId}).ok);assert.equal(act(s,{type:'stopSite',id:x.siteId}).ok,false);
+ assert.ok(act(s,a).ok);tick(s,r.queue[0].until);assert.ok(r.sites.some(v=>v.rot===1));assert.ok(audit(s).relative<1e-8);
 });
