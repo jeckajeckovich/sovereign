@@ -30,3 +30,11 @@ test('manual projects reserve cargo, reject overlaps, preserve balances on cance
  assert.equal(act(s,a).ok,false);assert.ok(act(s,{type:'stopSite',id:x.siteId}).ok);assert.equal(act(s,{type:'stopSite',id:x.siteId}).ok,false);
  assert.ok(act(s,a).ok);tick(s,r.queue[0].until);assert.ok(r.sites.some(v=>v.rot===1));assert.ok(audit(s).relative<1e-8);
 });
+test('placed sawmill has delayed inbound and outbound freight and retains balanced stocks after reload',async()=>{
+ const {restore}=await import('../src/living.mjs');
+ const s=make(),r=s.regions[0];assert.ok(act(s,{type:'build',building:'sawmill',point:r.center}).ok);
+ tick(s,r.queue[0].until+1);let x=r.sites.find(x=>x.type==='sawmill'&&x.route);
+ assert.ok(x.loads.some(l=>!l.out&&l.cargo.timber>0));assert.equal(x.output,0);
+ const copy=restore(serialize(s));tick(copy,12);tick(s,12);assert.equal(serialize(copy),serialize(s));
+ assert.ok(audit(s).relative<1e-8);assert.ok(audit(s).min>=-1e-6);
+});

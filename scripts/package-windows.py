@@ -16,7 +16,7 @@ runtime=args.runtime or OUT/ASSET
 if not runtime.exists():
     urllib.request.urlretrieve(f'https://github.com/electron/electron/releases/download/v{VERSION}/{ASSET}',runtime)
 if digest(runtime)!=EXPECTED: raise SystemExit('Electron SHA-256 mismatch')
-stage=args.stage/'SOVEREIGN-0.5.0'
+stage=args.stage/'SOVEREIGN-0.6.0'
 if stage.exists(): shutil.rmtree(stage)
 stage.mkdir(parents=True)
 with zipfile.ZipFile(runtime) as z: z.extractall(stage)
@@ -26,22 +26,22 @@ a=res/'app';a.mkdir()
 for f in (ROOT/'desktop').glob('*'):
     if f.is_file(): shutil.copy2(f,a/f.name)
 shutil.copy2(ROOT/'dist/index.html',a/'index.html')
-for src,dest in [(ROOT/'docs/data.md','DATA-LICENSES.md'),(ROOT/'docs/release-notes-0.5.0.md','README-RU-EN.md')]:
+for src,dest in [(ROOT/'docs/data.md','DATA-LICENSES.md'),(ROOT/'docs/release-notes-0.6.0.md','README-RU-EN.md')]:
     if src.exists(): shutil.copy2(src,stage/dest)
 # retain bundled third-party Electron/Chromium licenses
 for mod in ['polygon-clipping','splaytree','robust-predicates']:
     for f in (ROOT/'node_modules'/mod).glob('LICENSE*'):
         shutil.copy2(f,stage/(mod+'-'+f.name))
-archive=OUT/'SOVEREIGN-0.5.0-Windows-x64-Portable.zip'
+archive=OUT/'SOVEREIGN-0.6.0-Windows-x64-Portable.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
     for f in sorted(stage.rglob('*')):
         if f.is_file(): z.write(f,f.relative_to(stage.parent))
-html=OUT/'SOVEREIGN-0.5.0.html';shutil.copy2(ROOT/'dist/index.html',html)
+html=OUT/'SOVEREIGN-0.6.0.html';shutil.copy2(ROOT/'dist/index.html',html)
 assets=[archive,html]
-meridian=OUT/'SOVEREIGN-0.5.0-Meridian-2052.json'
+meridian=OUT/'SOVEREIGN-0.6.0-Meridian-2052.json'
 if meridian.exists(): assets.append(meridian)
-playtest=OUT/'SOVEREIGN-0.5.0-Playtest.zip'
-qa=ROOT/'docs/playtest-settlement'
+playtest=OUT/'SOVEREIGN-0.6.0-Playtest.zip'
+qa=ROOT/'docs/living-settlements'
 if qa.exists():
     with zipfile.ZipFile(playtest,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for f in sorted(qa.rglob('*')):
@@ -49,7 +49,7 @@ if qa.exists():
             rel=str(f.relative_to(qa)).replace('\\','/')
             if rel.endswith('.json.gz'): z.writestr(rel[:-3],gzip.decompress(f.read_bytes()))
             else: z.write(f,rel)
-        for name in ['graphics-050.md','release-notes-0.5.0.md','data.md']:
+        for name in ['graphics-060.md','release-notes-0.6.0.md','data.md']:
             f=ROOT/'docs'/name
             if f.exists(): z.write(f,name)
             elif (ROOT/'docs'/(name+'.gz')).exists():

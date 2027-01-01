@@ -1,0 +1,45 @@
+step 0 Территория
+step 1 Возможности
+step 2 Основание
+step 3 Государство
+step 4 Сложность
+founded КАЗНАЧЕЙСТВО
+$5 млн
+БАЛАНС / МЕСЯЦ
++$0
+НАСЕЛЕНИЕ
+2 607,3
+ПРОДОВОЛЬСТВИЕ
+100%
+СТАБИЛЬНОСТЬ
+72% Государство основано
+build Транспортный узел
+$90 000
+3 мес. · 20 раб. мест
+
+Пропускная способность наземных перевозок.
+
+Камень 100 t
+Цемент 30 t
+Оборудование 4 t
+Нажмите на подходящий участок суши.
+Начать строительство
+Отмена
+queued road 0
+completed road 5
+queued housing 5
+completed housing 10
+queued water 10
+completed water 14
+queued farm 14
+completed farm 19
+queued warehouse 19
+completed warehouse 22
+queued sawmill 22
+completed sawmill 25
+queued port 25
+completed port 32
+queued housing 33
+completed housing 38
+final 50 Новая Республика 2496.8518255648846 1 14.96418106307277
+DONE all functional checkpoints
