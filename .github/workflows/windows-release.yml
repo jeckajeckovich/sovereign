@@ -24,12 +24,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: node scripts/replay-meridian.mjs release/SOVEREIGN-0.4.0-Meridian-2052.json
+      - run: node scripts/replay-meridian.mjs release/SOVEREIGN-0.4.1-Meridian-2052.json
       - run: python scripts/package-windows.py
       - name: Windows executable smoke test
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "release/stage/SOVEREIGN-0.4.0/SOVEREIGN.exe" -ArgumentList "--qa" -PassThru
+          $p = Start-Process -FilePath "release/stage/SOVEREIGN-0.4.1/SOVEREIGN.exe" -ArgumentList "--qa" -PassThru
           if (!$p.WaitForExit(90000)) { $p.Kill(); throw "Windows smoke timed out" }
           if ($p.ExitCode -ne 0) { throw "Windows smoke failed: $($p.ExitCode)" }
       - name: Publish immutable prerelease
@@ -38,8 +38,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          if ((Get-Content package.json | ConvertFrom-Json).version -ne "0.4.0") { throw "Wrong version" }
-          gh release view v0.4.0 2>$null
+          if ((Get-Content package.json | ConvertFrom-Json).version -ne "0.4.1") { throw "Wrong version" }
+          gh release view v0.4.1 2>$null
           if ($LASTEXITCODE -eq 0) { Write-Host "Release already exists; leaving assets untouched"; exit 0 }
-          gh release create v0.4.0 release/SOVEREIGN-0.4.0-Windows-x64-Portable.zip release/SOVEREIGN-0.4.0.html release/SOVEREIGN-0.4.0-Playtest.zip release/SOVEREIGN-0.4.0-Meridian-2052.json release/SHA256SUMS.txt --title "0.4.0 Alpha — Rise of Nations" --notes-file docs/release-notes-0.4.0.md --prerelease --target $env:GITHUB_SHA
+          gh release create v0.4.1 release/SOVEREIGN-0.4.1-Windows-x64-Portable.zip release/SOVEREIGN-0.4.1.html release/SOVEREIGN-0.4.1-Playtest.zip release/SOVEREIGN-0.4.1-Meridian-2052.json release/SHA256SUMS.txt --title "0.4.1 Alpha — Gameplay & Visual Overhaul" --notes-file docs/release-notes-0.4.1.md --prerelease --target $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }

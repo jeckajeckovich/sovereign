@@ -7,7 +7,7 @@ app.setName('SOVEREIGN');
 if(qa)app.setPath('userData',fs.mkdtempSync(path.join(app.getPath('temp'),'sovereign-qa-')));
 app.whenReady().then(async()=>{
  root=app.getPath('userData');fs.mkdirSync(root,{recursive:true});store=storage(root);
- win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:700,show:false,backgroundColor:'#102124',autoHideMenuBar:true,title:'SOVEREIGN 0.4.0 Alpha',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+ win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:700,show:false,backgroundColor:'#102124',autoHideMenuBar:true,title:'SOVEREIGN 0.4.1 Alpha',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
  const contents=win.webContents;contents.setWindowOpenHandler(()=>({action:'deny'}));contents.on('will-navigate',e=>e.preventDefault());contents.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:/^https?:/i.test(d.url)}));
  contents.on('render-process-gone',(_,d)=>log(JSON.stringify(d)));contents.on('did-fail-load',(_,c,d)=>log(c+' '+d));
  ipcMain.handle('campaign:list',()=>store.list());ipcMain.handle('campaign:load',(_,id)=>store.load(id));ipcMain.handle('campaign:save',(_,id,text)=>{const p=write.then(()=>store.save(id,text));write=p.catch(e=>log(e));return p;});
@@ -19,8 +19,8 @@ app.whenReady().then(async()=>{
    const until=async(fn)=>{for(let i=0;i<150;i++){if(await fn())return true;await sleep(100);}throw Error('QA condition timed out');};
    await until(()=>document.querySelector('#sandboxGame')&&window.sovereignDesktop);
    document.querySelector('#sandboxGame').click();
+   for(let i=0;i<6;i++){await until(()=>document.querySelector('#wizardNext'));if(i===4&&document.querySelector('#nation')){document.querySelector('#nation').value='Windows QA';document.querySelector('#nation').dispatchEvent(new Event('input',{bubbles:true}));}document.querySelector('#wizardNext').click();}
    await until(()=>document.querySelector('#negotiate'));
-   document.querySelector('#nation').value='Windows QA';
    document.querySelector('#negotiate').click();
    await until(()=>document.querySelector('#yearStep')&&!document.querySelector('#metrics').classList.contains('hidden'));
    const initial=document.querySelector('.time').textContent;

@@ -1,8 +1,8 @@
 # SOVEREIGN: Road to Supremacy
-**0.4.0 Alpha — Rise of Nations**. Modern alternate scenario, 2027.
+**0.4.1 Alpha — Gameplay & Visual Overhaul**. Modern alternate scenario, 2027.
 
 ## Играть / Play
-[GitHub Releases](https://github.com/jeckajeckovich/sovereign/releases) — Windows x64 portable ZIP and autonomous HTML when published. Extract all ZIP contents, launch SOVEREIGN.exe. Offline; no account/API. See [launch instructions and caveats](docs/release-notes-0.4.0.md).
+[GitHub Releases](https://github.com/jeckajeckovich/sovereign/releases) — Windows x64 portable ZIP and autonomous HTML when published. Extract all ZIP contents, launch SOVEREIGN.exe. Offline; no account/API. See [launch instructions and caveats](docs/release-notes-0.4.1.md).
 For source checkout: Node.js 22+, Python 3.
 ```sh
 npm ci
@@ -30,3 +30,9 @@ No paid infrastructure. Game estimates are not geopolitical or legal facts.
 - [Active policy experiments](docs/rise-active-strategy.json)
 - [Captured screenshots and test saves](docs/playtest/)
 - [2052 Meridian save migration audit](docs/meridian-migration.json)
+
+## 0.4.1 — Gameplay & Visual Overhaul
+- [Release notes / инструкция](docs/release-notes-0.4.1.md)
+- [Design research](docs/gameplay-overhaul-research.md)
+- [Functional test report](docs/testing-overhaul.md)
+- The 0.4 economy and save format v4 are retained. The new campaign opens paused with a local view and optional advisor. The beginner, standard and expert UI modes do not change simulation rules.

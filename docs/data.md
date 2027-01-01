@@ -40,3 +40,8 @@ eb02ecc86c82004fccbf979058bfabbbd6c2d07968c7844d38eb1c9152d2ffc9  ne-lakes.geojs
 - polygon-clipping 0.15.7 (MIT), splaytree (MIT), robust-predicates (Unlicense): licenses in node_modules and packaged distribution.
 - Electron 45.8.3 Windows x64 official runtime, MIT plus bundled Chromium third-party notices retained, https://github.com/electron/electron/releases/tag/v45.8.3. Runtime SHA-256 ecd177071a451c969516cc945187ea1c9dcd5c95804c852081e8d36a994c7600.
 - No paid API, web hosting or network service required at runtime.
+
+## 0.4.1 — Gameplay & Visual Overhaul
+- `assets/menu-harbor.webp`: original project-specific generated harbour illustration, resized and encoded locally, not a screenshot or asset of another game. Used as the main-menu background.
+- `assets/harbor-theme.mp3`: original generated instrumental soundtrack commissioned for this project (approximately 75 seconds; locally encoded and faded). No protected melody, commercial recording, third-party music download or paid service is required. Both assets are bundled inside the offline HTML.
+- Regional atlas illustrations, building glyphs, icons, textures and interface design: original project code (`src/region-view.mjs`, `src/overhaul.css`). Natural Earth supplies the coarse coastline only. Terrain contours, trees, facility placement for legacy buildings and links are schematic estimates, **not** surveyed topography or actual infrastructure positions. Existing national schedules, macroeconomic data and routes are model estimates.
