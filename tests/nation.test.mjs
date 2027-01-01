@@ -110,3 +110,18 @@ test('a cut port feeder queues imports until a connected truck can depart',async
  assert.equal(forecast(s,r,"steel",0),0);assert.equal(forecast(s,r,"steel",90),105)
  step();step();step();assert.equal(r.stock.steel,130)
 })
+test('all four utility corridors follow road detours, disconnection and restoration',async()=>{
+ const {coverage}=await import('../src/municipal.mjs')
+ const a=[0,0],b=[0,.04],c=[.01,0],p=[.011,0]
+ const road=(from,to)=>({type:'road',route:[from,to],point:to})
+ const r={center:a,people:900,condition:1,last:{powerCoverage:1},waterCoverage:1,
+ buildings:{water:1,power:1,treatment:1,recycling:1},sites:[road(a,b),road(b,c),road(a,c),{type:'housing',route:[c,p],point:p}]}
+ const read=()=>['water','power','sewer','waste'].map(k=>coverage(r,k,p))
+ assert.deepEqual(read(),[1,1,1,1])
+ r.sites[2].closed=true
+ assert.deepEqual(read(),[0,1,0,0])
+ r.sites[1].closed=true
+ assert.deepEqual(read(),[0,0,0,0])
+ r.sites[2].closed=false
+ assert.deepEqual(read(),[1,1,1,1])
+})

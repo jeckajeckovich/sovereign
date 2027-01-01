@@ -75,12 +75,38 @@ export const utilities={
  water:{supply:['water'],radius:6},power:{supply:['solar','power'],radius:10},
  sewer:{supply:['treatment'],radius:6},waste:{supply:['recycling'],radius:9}
 }
-export function coverage(r,key,point){
+// Utility mains follow road rights of way. The final spur belongs to the lot.
+const grids=new WeakMap()
+export function service(r,key,point){
  const {supply,radius}=utilities[key]
- const plants=r.sites.filter(v=>supply.includes(v.type)&&!v.blocked)
- const inherited=supply.some(k=>r.buildings[k]>r.sites.filter(v=>v.type===k).length)
- const range=Math.min(inherited?distance(r,point,r.center):Infinity,...plants.map(v=>distance(r,point,v.point)))
- const load=key==='sewer'?r.buildings.treatment*4000:key==='waste'?r.buildings.recycling*5000:Infinity
- const capacity=key==='water'?r.waterCoverage:key==='power'?r.last.powerCoverage:Math.min(1,load/Math.max(1,r.people))*r.condition
- return range<=radius?(capacity??0):0
+ const tag=JSON.stringify(r.sites.map(x=>[x.type,x.point,x.route,x.closed,x.blocked,x.paved]))
+ let cache=grids.get(r)
+ if(cache?.tag!==tag){
+  cache={tag,roads:network(r),routes:new Map()}
+  grids.set(r,cache)
+ }
+ const spur=x=>x?.route&&!['road','bridge'].includes(x.type)?x.route[0]:x?.point||r.center
+ const site=r.sites.find(x=>x.point&&distance(r,x.point,point)<.0001)
+ const end=site?spur(site):r.center
+ const plants=r.sites.filter(v=>supply.includes(v.type)&&!v.blocked&&!v.closed)
+ for(const k of supply){
+  const n=r.buildings[k]-r.sites.filter(x=>x.type===k).length
+  if(n>0)plants.push({point:r.center,n})
+ }
+ let length=Infinity,count=0
+ for(const plant of plants){
+  const from=spur(plant)
+  if(!cache.roads.to(from))continue
+  const id=from.join(',')
+  if(!cache.routes.has(id))cache.routes.set(id,network(r,from,true))
+  const link=cache.routes.get(id).to(end)
+  if(!link)continue
+  const km=plant===site?0:distance(r,plant.point,from)+link.length+distance(r,end,point)
+  length=Math.min(length,km)
+  if(km<=radius)count+=plant.n||1
+ }
+ const capacity=key==='water'?r.waterCoverage:key==='power'?r.last.powerCoverage:
+  Math.min(1,count*(key==='sewer'?4000:5000)/Math.max(1,r.people))*r.condition
+ return {length,radius,value:count?(capacity??0):0}
 }
+export const coverage=(r,key,p)=>service(r,key,p).value

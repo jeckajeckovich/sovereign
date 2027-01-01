@@ -21,7 +21,7 @@ export function plan(r,k,p,rot=0,lot=null){
 
 // Split completed links at geometric junctions, then route by expected travel time.
 // The regional depot is the root. A spur does not create a second source of goods.
-export function network(r){
+export function network(r,origin=r.center,byLength=false){
  const links=r.sites.filter(x=>['road','bridge'].includes(x.type)&&x.route&&!x.closed).map(x=>({...x,t:[0,1]}));
  const key=p=>p.map(n=>n.toFixed(8)).join(',');
  const graph=new Map(),diff=(a,b)=>a.map((n,i)=>n-b[i]),cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
@@ -45,13 +45,13 @@ export function network(r){
    if(key(prev)!==key(p)){edge(prev,p,link);edge(p,prev,link)}prev=p
   }
  }
- const start={point:r.center,length:0,time:0,cap:Infinity,path:[r.center]};
- const best=new Map([[key(r.center),start]]),open=[start];
+ const start={point:origin,length:0,time:0,cap:Infinity,path:[origin]};
+ const best=new Map([[key(origin),start]]),open=[start];
  while(open.length){
   const u=open.sort((a,b)=>b.time-a.time).pop();
   if(u!==best.get(key(u.point)))continue;
   for(const e of graph.get(key(u.point))||[]){
-   const k=key(e.b),time=u.time+e.time;
+   const k=key(e.b),time=u.time+(byLength?e.length:e.time);
    if(best.has(k)&&best.get(k).time<=time)continue;
    const next={point:e.b,time,length:u.length+e.length,cap:Math.min(u.cap,e.cap),path:[...u.path,e.b]};
    best.set(k,next);open.push(next)

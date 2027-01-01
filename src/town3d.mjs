@@ -1,6 +1,7 @@
+const modelIcons={}
 import {budgetSheet,negotiationSheet} from './city-panels.mjs'
 import {civic} from './architecture.mjs'
-import {coverage,utilities,quay} from './municipal.mjs'
+import {service,coverage,utilities,quay} from './municipal.mjs'
 import * as T from 'three';
 import {GEO,rings} from './geography.mjs';
 import {plan,onLand,distance} from './district.mjs';
@@ -25,7 +26,7 @@ export function town3d(r,s,t,act,step,exit){
  const relief=.75+(r.ore||0)*.75,phase=r.center[0]*.6;
  const H=(x,z)=>{if(!land(x,z))return -1.1;let a=Math.sin(.104*x+.07*z+phase)+Math.cos(.131*z-.03*x)+.38*Math.sin(.31*x)*Math.sin(.26*z);return .55+(.35+.65*Math.min(1,Math.hypot(x,z)/60))*Math.pow(Math.max(0,a+.85),2)*relief};
  const mesh=(g,m)=>{let o=new T.Mesh(g,m);scene.add(o);o.receiveShadow=true;return o},ground=new T.PlaneGeometry(246,246,188,188);ground.rotateX(-pi/2);let pos=ground.attributes.position,colors=[];
- for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=H(x,z);pos.setY(i,h);let beach=!land(x+2,z)||!land(x-2,z)||!land(x,z+2)||!land(x,z-2);let c=new T.Color(h<0?0x72bfc0:beach?0xeacc91:h>8?0x938d78:h>4?north?0x497566:dry?0xa58956:0x64824a:grass);c.multiplyScalar(.89+.19*rand());colors.push(c.r,c.g,c.b)}
+ for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=H(x,z);pos.setY(i,h);let beach=!land(x+2,z)||!land(x-2,z)||!land(x,z+2)||!land(x,z-2);let c=new T.Color(h<0?0x72bfc0:beach?0xeacc91:h>8?0x938d78:h>4?north?0x497566:dry?0xa58956:0x64824a:grass);c.multiplyScalar(.94+.1*rand()+.065*Math.sin(.48*x+.29*z)*Math.cos(.37*z));colors.push(c.r,c.g,c.b)}
  ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));ground.computeVertexNormals();const terrain=mesh(ground,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));
  const waterTile=document.createElement('canvas');waterTile.width=waterTile.height=256;
  const waves=waterTile.getContext('2d');waves.fillStyle='#fafafa';waves.fillRect(0,0,256,256);
@@ -35,23 +36,31 @@ export function town3d(r,s,t,act,step,exit){
  const tile=new T.CanvasTexture(waterTile);tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.repeat.set(31,31);
  const sea=mesh(new T.PlaneGeometry(800,800).rotateX(-pi/2),new T.MeshStandardMaterial({map:tile,color:tropical?0x149eab:north?0x386e85:0x247f96,roughness:.35}));
  const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,10),new T.ConeGeometry(.5,1,7),new T.DodecahedronGeometry(.5),new T.ConeGeometry(.707,1,4).rotateY(pi/4)];
- const material=new T.MeshStandardMaterial({flatShading:true}),dummy=new T.Object3D();
+ const material=new T.MeshStandardMaterial({flatShading:true}),dummy=new T.Object3D(),vertical=new V(0,1,0);
  let batch=[],base=new V(),angle=0;
- function part(i,c,x,y,z,w,h,d,rz=0){dummy.position.set(x,y,z).applyAxisAngle(new V(0,1,0),angle).add(base);dummy.rotation.set(0,angle,rz);dummy.scale.set(w,h,d);dummy.updateMatrix();batch.push([i,c,dummy.matrix.clone()])}
+ function part(i,c,x,y,z,w,h,d,rz=0){dummy.position.set(x,y,z).applyAxisAngle(vertical,angle).add(base);dummy.rotation.set(0,angle,rz);dummy.scale.set(w,h,d);dummy.updateMatrix();batch.push([i,c,dummy.matrix.clone()])}
  function flush(parent,mat=material){for(let i=0;i<shapes.length;i++){let a=batch.filter(v=>v[0]===i);if(!a.length)continue;let o=new T.InstancedMesh(shapes[i],mat,a.length);a.forEach((v,j)=>{o.setMatrixAt(j,v[2]);o.setColorAt(j,new T.Color(v[1]))});o.castShadow=o.receiveShadow=true;parent.add(o)}batch=[]}
  const forest=new T.Group();scene.add(forest);
  for(let i=0;i<3400;i++){let x=rand()*190-95,z=rand()*190-95,h=H(x,z);if(h<0||Math.hypot(x,z)<23)continue;base.set(x,h,z);let a=.7+rand()*1.9;
  if(h>7||rand()<.1){part(3,0x858676,0,.25,0,a,a*.86,a);continue}
  if(dry&&rand()<.84)continue;if(Math.sin(x*.18)+Math.cos(z*.23)<.6-r.forest)continue;
  part(1,0x77523a,0,.6,0,.23,1.2,.23);if(tropical){for(let j=0;j<5;j++){angle=j*pi*.4;part(3,0x347846,.53,1.35,0,1.55,.38,.6,.22)}angle=0;continue}
- if(!north&&rand()<.56){part(3,rand()<.5?0x659344:0x467544,0,1.2,0,a,a*.94,a);continue}
+ if(!north&&rand()<.56){part(3,rand()<.5?0x659344:0x467544,0,1.2,0,a,a*.94,a);
+ part(3,0x87a94c,-a*.21,1.2+a*.32,a*.12,a*.68,a*.63,a*.69);
+ part(3,0x386842,a*.34,1.08,-a*.1,a*.71,a*.76,a*.72);continue}
  part(2,rand()<.5?0x255c45:0x467544,0,a*.67,0,a,a*1.2,a);part(2,0x54874a,0,a,0,.73*a,a,.73*a)}
  flush(forest);
  const cream=0xffe3ae,wood=0x865134,blue=0x345666,red=0xc05b3f,stone=0xabb6b0;
  function model(k,x,z,rot=0,stage=1,index=0){
  base.set(x,Math.max(.28,H(x,z)),z);angle=k==='port'?Math.atan2(x,z):rot*pi/2;
  const box=(...a)=>part(0,...a),tube=(...a)=>part(1,...a);
- function hut(a,b,w,d,h,c){box(cream,a,h/2,b,w,h,d);part(4,c,a,h+.48,b,w+.46,1.05,d+.46);box(wood,a,.52,b+d/2+.02,.48,1,.09);for(let j of [-1,1]){box(blue,a+j*w*.31,h*.61,b+d/2+.04,.43,.56,.08);box(blue,a+w/2+.01,h*.6,b+j*d*.21,.07,.55,.44)}box(stone,a+w*.26,h+.51,b-.25,.32,1.45,.35)}
+ function hut(a,b,w,d,h,c){box(cream,a,h/2,b,w,h,d);part(4,c,a,h+.48,b,w+.46,1.05,d+.46);box(wood,a,.52,b+d/2+.02,.48,1,.09);for(let j of [-1,1]){box(blue,a+j*w*.31,h*.61,b+d/2+.04,.43,.56,.08);box(blue,a+w/2+.01,h*.6,b+j*d*.21,.07,.55,.44)}for(let side of [-1,1]){
+ box(wood,a+side*w*.47,h*.49,b+d*.5,.086,h,.09)
+ box(cream,a+side*w*.31,h*.61-.31,b+d*.5+.08,.57,.07,.17)
+ box(wood,a+side*w*.31,h*.61,b+d*.5+.09,.036,.57,.029)}
+ box(c,a,1.09,b+d*.5+.24,.87,.11,.57)
+ box(stone,a,0.11,b+d*.5+.23,.76,.19,.52)
+ box(stone,a+w*.26,h+.51,b-.25,.32,1.45,.35)}
  box(0xb7a27a,0,-.27,0,4.5,.65,3.9);
  if(stage<1){for(let a of [-2,2])for(let b of [-1.65,1.65])box(wood,a,1,b,.13,2.3,.13);for(let y of [.55,1.5])box(wood,0,y,1.65,4.4,.13,.12);for(let j=0;j<4;j++)box(0xe7ba77,-.6,.15+j*.18,.6,2.3,.15,.5);if(stage<.45)return}
  if(civic(k,box,tube,part,hut))return;
@@ -88,6 +97,11 @@ if(home&&index%3===1){
  function road(a,b,w,c,bridge=false){const level=(x,z)=>bridge?Math.max(.48,H(x,z)):H(x,z);
   let len=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])),prev=a;
   for(let j=1;j<=len;j++){let u=j/len,x=a[0]+(b[0]-a[0])*u,z=a[1]+(b[1]-a[1])*u,y=level(x,z),dy=y-level(...prev);base.set((x+prev[0])/2,y-dy/2+.07,(z+prev[1])/2);angle=-Math.atan2(z-prev[1],x-prev[0]);part(0,c,0,0,0,Math.hypot(x-prev[0],z-prev[1],dy)+.09,.13,w,Math.atan2(dy,Math.hypot(x-prev[0],z-prev[1])));if(w>1&&j%2)part(0,0xf7dfa0,0,.09,0,.55,.035,.09);
+ if(w>1)for(const side of [-1,1]){
+   const slope=Math.atan2(dy,Math.hypot(x-prev[0],z-prev[1]))
+   part(0,bridge?0x465665:0xb19e7d,0,bridge?.33:.07,side*w*.5,Math.hypot(x-prev[0],z-prev[1],dy)+.05,.11,.1,slope)
+   if(bridge)part(0,stone,0,.2,side*w*.5,.09,.44,.09)
+  }
  if(bridge&&j%3===0)part(1,stone,0,-.64,0,.44,1.4,.44);
  prev=[x,z]}
  }
@@ -139,10 +153,17 @@ if(home&&index%3===1){
  if(hidden)return;
  const [k,ru,en]=steps[lesson],q=r.queue.find(x=>x.building===k);
  if((k==='jobs'&&r.employment>start.jobs)||(k==='zones'&&(r.zones?.length||r.sites.some(x=>x.private)))||(k==='import'&&r.importsReceived>start.imports)||(k==='export'&&r.exportsReceived>start.exports)||(k==='treaty'&&s.treaties.length>start.agreements)||k&&r.sites.some(x=>x.built>start.month&&x.type===k)){skip();return}
- $('#hint').textContent=(lesson+1)+'/'+steps.length+' · '+(q?t('Запустите время ▶ Осталось ','Run time ▶ Remaining ')+Math.max(0,q.until-s.month)+t(' мес.',' mo.'):t(ru,en));
+ const help={
+ road:['Нажмите на грунт рядом с центром. Дорога несёт и коммунальные сети.','Click land near the centre. Roads also carry utilities.'],
+ housing:['Рядом с дорогой выберите зелёный участок. R поворачивает дом.','Choose a green site near a road. R rotates the home.'],
+ sawmill:['Проверьте запас древесины. При дефиците постройте лесозаготовку.','Check timber. If low, add a logging camp.'],
+ zones:['Выберите офис и нажмите у дороги. Инвестору нужны спрос, вода и энергия.','Zone an office near a road. Investors need demand, water and power.'],
+ import:['Откройте торговлю и закажите груз. После причала нужна доставка на склад.','Open trade and import goods. Trucks must unload at storage after docking.']
+ }
+ $('#hint').textContent=(lesson+1)+'/'+steps.length+' · '+(q?t('Запустите время ▶ Осталось ','Run time ▶ Remaining ')+Math.max(0,q.until-s.month)+t(' мес.',' mo.'):help[k]?t(...help[k]):t(ru,en));
  root.querySelectorAll('.goal').forEach(x=>x.classList.remove('goal'));
  const el=q?$('#run3'):k==='zones'?zoningSelect:k==='jobs'?$('#run3'):k==='treaty'?diplomacy:['import','export'].includes(k)?logistics:root.querySelector('[data-kind="'+k+'"]');
- el?.classList.add('goal');$('#hint').onclick=()=>{if(k==='zones'){zoningSelect.value='office';zoningSelect.onchange()}else if(!q)el?.click();else if(!playing)el.click()}
+ el?.classList.add('goal');if(el&&dock.contains(el))el.scrollIntoView({inline:'nearest',block:'nearest'});$('#hint').onclick=()=>{if(k==='zones'){zoningSelect.value='office';zoningSelect.onchange()}else if(!q)el?.click();else if(!playing)el.click()}
  }
  function mute(){r.hideCoach=true;hidden=true;$('#coach').hidden=true;root.querySelectorAll('.goal').forEach(x=>x.classList.remove('goal'))}
  function skip(){r.lessonIndex=lesson+1;if(++lesson>=steps.length)mute();else coach()}
@@ -171,9 +192,9 @@ if(home&&index%3===1){
  for(const [k,n] of Object.entries(r.buildings))for(let j=0;j<Math.min(60,n-(counts[k]||0));j++){
  let a;for(let m=0;m<500;m++){let rad=5.8*Math.sqrt(i+1),b=i++*2.39996;a=[Math.cos(b)*rad,Math.sin(b)*rad];if(k==='port'&&r.portPoint){a=xy(r.portPoint);const len=Math.hypot(...a)||1,offset=(j-Math.floor((n-1)/2))*4.6;a=[a[0]-a[1]*offset/len,a[1]+a[0]*offset/len];break}if(onLand(r,geo(...a))&&sites.every(v=>Math.hypot(v.a[0]-a[0],v.a[1]-a[1])>4))break;if(i>200)i=0}
  sites.push({k,a,rot:0,stage:1})}
- sites.forEach(({a,k,rot,stage,zone},j)=>{
+ sites.forEach(({a,k,rot,stage,zone,x},j)=>{
  if(!zone)model(k,...a,rot,stage,j);
- if(layer){const value=coverage(r,layer,geo(...a));base.set(a[0],H(...a)+.25,a[1]);angle=0;
+ if(layer){const value=coverage(r,layer,x?.point||r.center);base.set(a[0],H(...a)+.25,a[1]);angle=0;
  part(1,value>.85?0x26d597:value>.3?0xffb953:0xed5846,0,0,0,5.8,.09,5.8)}
  });flush(town);
  mini.fillStyle='#327a8a';mini.fillRect(0,0,160,130);mini.drawImage(mask,0,0,160,130);mini.fillStyle='#ffda91';for(let {a} of sites)mini.fillRect(80+a[0]*.625,65+a[1]*.508,3,3);
@@ -204,10 +225,10 @@ if(home&&index%3===1){
  const lamp=new T.DirectionalLight(0xffe7b9,2.4);lamp.position.set(-5,13,9);catalogue.add(lamp);
  const ortho=new T.OrthographicCamera(-4.6,4.6,4,-4,.1,60);
  ortho.position.set(6,8,10);ortho.lookAt(0,1.6,0);catalogue.background=new T.Color(0x28423e);
- const icons={},buffer=document.createElement('canvas');buffer.width=116;buffer.height=100;
+ const icons=modelIcons,buffer=document.createElement('canvas');buffer.width=116;buffer.height=100;
  gl.setPixelRatio(1);gl.setSize(116,100,false);
  for(const k of Object.keys(B)){
-  model(k,0,0);flush(catalogueGroup);catalogueGroup.position.y=-Math.max(.28,H(0,0));gl.render(catalogue,ortho);
+  if(icons[k])continue;model(k,0,0);flush(catalogueGroup);catalogueGroup.position.y=-Math.max(.28,H(0,0));gl.render(catalogue,ortho);
   buffer.getContext('2d').drawImage(canvas,0,0);icons[k]=buffer.toDataURL();clear(catalogueGroup)
  }
  quality();
@@ -218,7 +239,9 @@ if(home&&index%3===1){
  function linkButton(title,fn){const b=document.createElement('button');b.textContent=title;b.onclick=fn;actions.append(b)}
  function details(v){
   actions.replaceChildren();
- if(layer)$('section p').textContent+=' · '+layers.selectedOptions[0].textContent+' '+Math.round(100*coverage(r,layer,geo(...v.a)))+'%';
+ if(layer){
+ const info=service(r,layer,v.x?.point||r.center)
+ $('section p').textContent+=' · '+layers.selectedOptions[0].textContent+' '+Math.round(100*info.value)+'% · '+(Number.isFinite(info.length)?info.length.toFixed(1)+' / '+info.radius+t(' км',' km'):t('Нет подключения к источнику','No connection to source'))}
  if(v.zone){
  const reasons={road:['Нужна дорога ближе 2 км','Road required within 2 km'],capital:['Нет капитала','Capital shortage'],materials:['Нет материалов','Missing materials'],workers:['Нет работников','No workers'],demand:['Нет спроса','No demand'],utilities:['Нужны вода и энергия','Needs water and power'],site:['Нет доступа','No access']};
  $('section p').textContent=t(...(reasons[v.zone.wait]||['Проверка раз в квартал','Quarterly review']));
