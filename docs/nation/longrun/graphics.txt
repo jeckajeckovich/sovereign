@@ -1,0 +1,6 @@
+Тестовые здания · 10 с · ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+100 · 5.4 FPS · 185.7 ms · 1088 × 612 · Среднее · P95 392.2 ms · 9 вызовов · 159906 треугольников
+Тестовые здания · 10 с · ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+500 · 4.1 FPS · 242.3 ms · 1088 × 612 · Среднее · P95 536.9 ms · 9 вызовов · 269826 треугольников
+Тестовые здания · 10 с · ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+1000 · 3.4 FPS · 291.0 ms · 1088 × 612 · Среднее · P95 881.3 ms · 9 вызовов · 407226 треугольников

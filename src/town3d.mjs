@@ -8,7 +8,7 @@ import {plan,onLand,distance} from './district.mjs';
 import {BUILDINGS as B,GOODS} from './foundation-data.mjs';
 
 const V=T.Vector3,pi=Math.PI;
-export function town3d(r,s,t,act,step,exit){
+export function town3d(r,s,t,act,step,exit,checkpoint=()=>{}){
  const root=document.createElement('div');root.id='town3';document.body.append(root);
  root.innerHTML='<div class="hud"><b></b><button id="home3">⌂</button><button id="run3">▶</button><button id="step3">+1</button><select id="quality3">'+['Low','Medium','High'].map((x,i)=>'<option '+(i===1?'selected':'')+'>'+t(['Низкое','Среднее','Высокое'][i],x)+'</option>').join('')+'</select><span id="fps3">FPS</span><button id="map3">'+t('Мир','World')+'</button><button id="back3">2D · Esc</button></div><canvas id="mini3" width="160" height="130"></canvas><section><strong></strong><p></p><button id="rotate3">R ↻</button><button id="confirm3">'+t('Строить','Build')+'</button><button id="cancel3">×</button></section><div class="dock"></div><small></small>';
  const $=id=>root.querySelector(id),canvas=document.createElement('canvas');root.prepend(canvas);
@@ -120,7 +120,7 @@ if(home&&index%5===1){
  if(bridge&&j%3===0)part(1,stone,0,-.64,0,.44,1.4,.44);
  prev=[x,z]}
  }
- root.insertAdjacentHTML('beforeend','<aside id="coach"><button id="hint"></button><button id="skip">›</button><button id="mute">×</button></aside><div id="tools"><button id="grid">⊞</button><button id="market"></button><button id="test">FPS</button></div>');
+ root.insertAdjacentHTML('beforeend','<aside id="townCoach"><button id="hint"></button><button id="skip">›</button><button id="mute">×</button></aside><div id="tools"><button id="grid">⊞</button><button id="market"></button><button id="test">FPS</button></div>');
  $('#market').textContent=t('Торговля','Trade');$('#market').onclick=()=>close('trade');
  let snap=false,roadSnap=false,lesson=0,hidden=false;
  const steps=[['','Осмотритесь с WASD или Q/E','Look around with WASD or Q/E'],['road','Поставьте узел дороги на суше','Place a road node on land'],['housing','Стройте жильё рядом с дорогой','Build homes near the road'],['water','Запас воды требует работающих насосов','Supply water with pumps'],['farm','Урожай поступает по сезону','Grow seasonal food'],['warehouse','Расширьте склад для грузов','Add freight storage'],['sawmill','Создайте рабочие места на лесопилке','Create jobs at a sawmill'],['port','Выберите берег у гавани','Select the waterfront'],['trade','Откройте рынок для импорта и экспорта','Open market for imports and exports']];
@@ -180,10 +180,10 @@ if(home&&index%5===1){
  const el=key&&(key===k||k==='zones'&&zoning)?(valid?$('#confirm3'):suggest):q?$('#run3'):k==='zones'?zoningSelect:k==='jobs'?$('#run3'):k==='treaty'?diplomacy:['import','export'].includes(k)?logistics:root.querySelector('[data-kind="'+k+'"]');
  el?.classList.add('goal');if(el&&dock.contains(el)&&!key)el.scrollIntoView({inline:'nearest',block:'nearest'});$('#hint').onclick=()=>{if(k==='zones'&&!zoning){zoningSelect.value='office';zoningSelect.onchange()}else if(!q)el?.click();else if(!playing)el.click()}
  }
- function mute(){r.hideCoach=true;hidden=true;$('#coach').hidden=true;root.querySelectorAll('.goal').forEach(x=>x.classList.remove('goal'))}
- function skip(){r.lessonIndex=lesson+1;if(++lesson>=steps.length){mute();$('section p').textContent=t('Обучение завершено. Проверьте баланс и спрос на работу.','Tutorial complete. Review your budget and labour demand.')}else coach()}
+ function mute(){r.hideCoach=true;hidden=true;$('#townCoach').hidden=true;root.querySelectorAll('.goal').forEach(x=>x.classList.remove('goal'))}
+ function skip(){queueMicrotask(checkpoint);r.lessonIndex=lesson+1;if(++lesson>=steps.length){mute();$('section p').textContent=t('Обучение завершено. Проверьте баланс и спрос на работу.','Tutorial complete. Review your budget and labour demand.')}else coach()}
  $('#skip').title=t('Пропустить этап','Skip step');$('#mute').title=t('Отключить обучение','End tutorial');
- $('#skip').onclick=skip;$('#mute').onclick=mute;
+ $('#skip').onclick=skip;$('#mute').onclick=()=>{mute();checkpoint()};
  const lines=[];for(let i=-54;i<=54;i+=3)for(let j=-54;j<54;j++)for(let a of [0,1])for(let b of [0,1]){
  const x=a?i:j+b,z=a?j+b:i;lines.push(x,H(x,z)+.12,z)}
  const grid=new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(lines,3)),new T.LineBasicMaterial({color:0xfff1bc,transparent:true,opacity:.35}));grid.visible=false;scene.add(grid);

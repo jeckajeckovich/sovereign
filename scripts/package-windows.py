@@ -16,7 +16,7 @@ runtime=args.runtime or OUT/ASSET
 if not runtime.exists():
     urllib.request.urlretrieve(f'https://github.com/electron/electron/releases/download/v{VERSION}/{ASSET}',runtime)
 if digest(runtime)!=EXPECTED: raise SystemExit('Electron SHA-256 mismatch')
-version='0.7.0-dev' if args.dev else '0.6.1'
+version='0.7.0-dev' if args.dev else '0.7.0-RC.1'
 stage=args.stage/f'SOVEREIGN-{version}'
 if stage.exists(): shutil.rmtree(stage)
 stage.mkdir(parents=True)
@@ -27,7 +27,7 @@ a=res/'app';a.mkdir()
 for f in (ROOT/'desktop').glob('*'):
     if f.is_file(): shutil.copy2(f,a/f.name)
 shutil.copy2(ROOT/'dist/index.html',a/'index.html')
-for src,dest in [(ROOT/'docs/data.md','DATA-LICENSES.md'),(ROOT/('docs/nation.md' if args.dev else 'docs/release-notes-0.6.1.md'),'README-RU-EN.md')]:
+for src,dest in [(ROOT/'docs/data.md','DATA-LICENSES.md'),(ROOT/('docs/nation.md' if args.dev else 'docs/rc-test.md'),'README-RU-EN.md')]:
     if src.exists(): shutil.copy2(src,stage/dest)
 # retain bundled third-party Electron/Chromium licenses
 for mod in ['three','polygon-clipping','splaytree','robust-predicates']:
@@ -40,28 +40,7 @@ with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
 if args.dev:
     print(archive,archive.stat().st_size,digest(archive))
     raise SystemExit(0)
-html=OUT/'SOVEREIGN-0.6.1.html';shutil.copy2(ROOT/'dist/index.html',html)
-assets=[archive,html]
-video=OUT/"gameplay.mp4"
-video.write_bytes(b"".join(f.read_bytes() for f in sorted((ROOT/"docs/world3d").glob("film.part*"))))
-assert video.stat().st_size>0
-assets.append(video)
-meridian=OUT/'SOVEREIGN-0.6.1-Meridian-2052.json'
-if meridian.exists(): assets.append(meridian)
-playtest=OUT/'SOVEREIGN-0.6.1-Playtest.zip'
-qa=ROOT/'docs/world3d'
-if qa.exists():
-    with zipfile.ZipFile(playtest,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        for f in sorted(qa.rglob('*')):
-            if not f.is_file() or f.name.startswith('film.part'): continue
-            rel=str(f.relative_to(qa)).replace('\\','/')
-            if rel.endswith('.json.gz'): z.writestr(rel[:-3],gzip.decompress(f.read_bytes()))
-            else: z.write(f,rel)
-        for name in ['release-notes-0.6.1.md','data.md']:
-            f=ROOT/'docs'/name
-            if f.exists(): z.write(f,name)
-            elif (ROOT/'docs'/(name+'.gz')).exists():
-                z.writestr(name,gzip.decompress((ROOT/'docs'/(name+'.gz')).read_bytes()))
-    assets.append(playtest)
-(OUT/'SHA256SUMS.txt').write_text(''.join(f'{digest(f)}  {f.name}\n' for f in assets),encoding='utf8')
+html=OUT/f'SOVEREIGN-{version}.html'
+shutil.copy2(ROOT/'dist/index.html',html)
+(OUT/'SHA256SUMS.txt').write_text(''.join(f'{digest(f)}  {f.name}\n' for f in [archive,html]),encoding='utf8')
 print(archive,archive.stat().st_size,digest(archive))
