@@ -27,22 +27,50 @@ export function zone(s,r,a){
  ;(r.zones??=[]).push({id:s.next++,type:a.building,point:a.point.slice(),rot,wait:'review'})
  return true
 }
-export function unload(s,r,g,n){
+// Inherited harbours retain the pre-campaign feeder. Player-built ports use
+// the same access spur and junction graph as factories.
+export function quay(r){
+ const built=r.sites.filter(x=>x.type==='port'&&x.route)
+ if(!built.length&&!r.buildings.port)return null
  const dock=r.portPoint||r.center
- ;(r.dockLoads??=[]).push({cargo:{[g]:n},start:s.month,eta:s.month+1+Math.floor(distance(r,dock,r.center)/15),path:[dock,r.center]})
+ const options=[]
+ if(r.buildings.port>built.length)options.push({path:[r.center,dock],time:distance(r,dock,r.center)/15,cap:Infinity})
+ if(built.length){
+  const roads=network(r)
+  for(const x of built){
+   const link=roads.to(x.route[0])
+   if(link)options.push({path:[...link.path,x.point],time:link.time+distance(r,...x.route)/8,cap:link.cap})
+  }
+ }
+ const route=options.sort((a,b)=>a.time-b.time)[0]
+ if(!route)return null
+ return {path:route.path,months:Math.max(1,Math.ceil(route.time)),limit:Math.min(route.cap,(r.buildings.warehouse*200+r.buildings.road*80+50)*r.condition)}
+}
+export function unload(s,r,g,n){
+ ;(r.dockLoads??=[]).push({cargo:{[g]:n},queued:s.month})
 }
 export function dray(s,r){
- let capacity=(r.buildings.warehouse*200+r.buildings.road*80+50)*r.condition
- r.dockLoads=(r.dockLoads||[]).filter(load=>{
-  if(load.eta>s.month)return true
-  for(const g in load.cargo){
-   const moved=Math.min(capacity,load.cargo[g]);load.cargo[g]-=moved;r.stock[g]+=moved;capacity-=moved
+ if(!r.dockLoads?.length)return
+ const link=quay(r),pending=[]
+ let free=Math.max(0,(link?.limit||0)-(r.dispatchUsed||0))
+ for(const load of r.dockLoads){
+  if(load.path){
+   if(load.eta>s.month)pending.push(load)
+   else for(const [g,n] of Object.entries(load.cargo))r.stock[g]+=n
+   continue
   }
-  if(Object.values(load.cargo).some(v=>v>0)){load.eta++;return true}
-  return false
- })
+  for(const [g,n] of Object.entries(load.cargo)){
+   const moved=Math.min(free,n)
+   if(moved>0){
+    pending.push({cargo:{[g]:moved},start:s.month,eta:s.month+link.months,path:link.path.slice().reverse()})
+    load.cargo[g]-=moved;free-=moved
+   }
+  }
+  if(Object.values(load.cargo).some(v=>v>0))pending.push(load)
+ }
+ r.dockLoads=pending
+ r.dispatchUsed=link?link.limit-free:0
 }
-
 export const utilities={
  water:{supply:['water'],radius:6},power:{supply:['solar','power'],radius:10},
  sewer:{supply:['treatment'],radius:6},waste:{supply:['recycling'],radius:9}

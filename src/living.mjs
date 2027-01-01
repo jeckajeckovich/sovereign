@@ -1,4 +1,4 @@
-import {develop,zone,unload,dray} from './municipal.mjs';
+import {develop,zone,unload,dray,quay} from './municipal.mjs';
 import {spatialise} from "./freight.mjs";
 import {plan,footprint,distance} from './district.mjs';
 import {GOODS,BUILDINGS,START_YEAR,FINITE,GOVERNMENTS,FOOD} from './foundation-data.mjs';
@@ -69,8 +69,12 @@ export function shipmentPlan(s,a){
  const limit=sea?Math.min(ship?spec.cap*ship.condition:Math.max(100,Math.min(1000,(carrier.port||500)*.05)),portRoom):Math.max(25,Math.min(500+r.buildings.road*600,r.people*.12+100));
  const used=sea&&!ship?(carrier.charterUsed||0):!sea?(r.roadUsed||0):0,cap=Math.max(0,limit-used);
  if(cap<.01)return fail('capacity','Пропускная способность исчерпана в этом месяце','Transport capacity exhausted this month');
+ const feeder=sea&&from.region?quay(from.obj):null;
+ if(sea&&from.region&&!feeder)return fail('road','Дорога к порту закрыта','Port road closed');
+ const availableTrucks=feeder?feeder.limit-(from.obj.dispatchUsed||0):Infinity;
+ if(availableTrucks<.01)return fail('capacity','Все грузовики заняты','Port trucks busy');
  const marketLimit=international&&from.region?Math.max(0,need(partner,good)*9-partner.stock[good]):Infinity;
- let quantity=Math.min(a.qty,cap,goodsFrom.stock[good],marketLimit);
+ let quantity=Math.min(a.qty,cap,availableTrucks,goodsFrom.stock[good],marketLimit);
  if(quantity<=.01)return fail('demand','У покупателя нет дополнительного спроса','Buyer has no additional demand');
  let fuel=sea?(reposition.km+lane.km+returnLeg.km)*(spec?.fuel??.00045):lane.km*.0005*quantity;
  let fuelOwner=ship?r:carrier;
@@ -88,7 +92,7 @@ export function shipmentPlan(s,a){
  const payer=from.region&&to.region?goodsTo:goodsTo,publicFund=!!a.public&&to.region&&payer.cash<total+freight+tariff;
  if(publicFund?s.treasury<total+freight+tariff:payer.cash<total+freight+tariff)return fail('money','Не хватает средств на товар и перевозку','Insufficient funds for cargo and freight');
  const speed=sea?(ship?SHIPS[ship.type].speed*30:12000):4000;
- return {ok:true,quantity,fuel,fuelOwner,payer,publicFund,goodsFrom,goodsTo,r,from,to,ship,carrier,sea,lane,reposition,returnLeg,international,freight,tariff,total,eta:s.month+Math.max(1,Math.ceil((reposition.km+lane.km)/speed)),back:Math.ceil(returnLeg.km/speed)};
+ return {ok:true,quantity,fuel,fuelOwner,payer,publicFund,goodsFrom,goodsTo,r,from,to,ship,carrier,sea,lane,reposition,returnLeg,international,freight,tariff,total,feeder,eta:s.month+(feeder?.months||0)+Math.max(1,Math.ceil((reposition.km+lane.km)/speed)),back:Math.ceil(returnLeg.km/speed)};
 }
 function dispatch(s,a){const plan=shipmentPlan(s,a);s.lastDispatch=plan.ok?{ok:true,qty:plan.quantity,cost:plan.total+plan.freight+plan.tariff,eta:plan.eta}:{ok:false,code:plan.code,msg:plan.msg,en:plan.en};if(!plan.ok)return false;
  const {quantity,fuel,fuelOwner,payer,publicFund,goodsFrom,goodsTo,r,from,to,ship,carrier,sea,lane,reposition,international,freight,tariff,total,eta,back}=plan;
@@ -99,7 +103,8 @@ function dispatch(s,a){const plan=shipmentPlan(s,a);s.lastDispatch=plan.ok?{ok:t
  if(sea)from.obj.portUsed=(from.obj.portUsed||0)+quantity;
  if(sea&&!ship)carrier.charterUsed=(carrier.charterUsed||0)+quantity;if(!sea)r.roadUsed=(r.roadUsed||0)+quantity;
  const id='C'+s.next++;if(ship){ship.busyUntil=eta+back;ship.condition=Math.max(.1,ship.condition-.012*(1+lane.km/10000));}
- s.shipments.push({id,from:a.from,to:a.to,good:a.good,qty:quantity,original:quantity,eta,depart:s.month,back,ship:ship?.id??null,carrier:carrier?.id??null,points:[...reposition.points,...lane.points.slice(1)],distance:lane.km,transit:lane.transit,value:total,international,sea,transport:sea?(ship?'sea':'charter'):'road'});return true;
+ if(plan.feeder)from.obj.dispatchUsed=(from.obj.dispatchUsed||0)+quantity;
+ s.shipments.push({id,...(plan.feeder?{landLeg:{path:plan.feeder.path,start:s.month,eta:s.month+plan.feeder.months}}:{}),from:a.from,to:a.to,good:a.good,qty:quantity,original:quantity,eta,depart:s.month+(plan.feeder?.months||0),back,ship:ship?.id??null,carrier:carrier?.id??null,points:[...reposition.points,...lane.points.slice(1)],distance:lane.km,transit:lane.transit,value:total,international,sea,transport:sea?(ship?'sea':'charter'):'road'});return true;
 }
 function arrivals(s){const pending=[];for(const sh of s.shipments){if(sh.eta>s.month){pending.push(sh);continue;}const dest=endpoint(s,sh.to),ship=s.ships.find(v=>v.id===sh.ship);if(!dest){s.ledger.sink[sh.good]+=sh.qty;continue;}const cap=sh.sea?Math.max(0,dest.port-(dest.obj.portUsed||0)):sh.qty;const blocked=sh.international&&(s.blockade>0||s.war?.partner===sh.from||s.war?.partner===sh.to);
 if(blocked||cap<.01){sh.eta++;if(ship)ship.busyUntil=Math.max(ship.busyUntil,sh.eta+sh.back);pending.push(sh);continue;}
@@ -185,7 +190,7 @@ case 'war':if(!s.settings.wars||!c||s.war||s.nation.status==='lease'||s.nation.s
 case 'peace':if(!s.war||s.month-s.war.start<3)return result(false,'Минимум три месяца');{const c=s.countries[s.war.partner];const charge=Math.min(s.treasury,50000+15000*(s.month-s.war.start));pay(s,c,charge,'treasury','treasury');s.war=null;s.blockade=0;note(s,'peace','Перемирие','Ceasefire');return result(true,'Мир');}
 default:return result(false,'Неизвестное действие');}}
 export function act(s,a){if(!a||typeof a.type!=='string')return result(false,'Некорректное действие');if(a.type==='batch'){if(!Array.isArray(a.actions)||!a.actions.length||a.actions.length>10||a.actions.some(x=>!x||x.type==='batch'))return result(false,'Некорректный пакет решений');const draft=structuredClone(s),results=[];for(const x of a.actions){const v=act(draft,x);results.push(v);if(!v.ok)return {...result(false,'Действие '+results.length+': '+v.msg),results};}Object.assign(s,draft);return {...result(true,'Пакет решений исполнен'),results};}const q=applyAction(s,a);if(q.ok&&!['expand','treaty','war','peace'].includes(a.type))note(s,'decision',a.type+' · '+q.msg,'Decision: '+a.type);return q;}
-export function tick(s,n=1){for(let i=0;i<n;i++){s.month++;s.last={income:0,expenses:0,trade:0,tariff:0,serviceTrade:0,unpaid:0,recovery:0};s.monthlyForeignService={};for(const c of Object.values(s.countries)){c.portUsed=0;c.charterUsed=0;}for(const r of s.regions){r.portUsed=0;r.roadUsed=0;}const popBefore=Object.values(s.countries).reduce((n,c)=>n+c.pop,0);foreignTick(s);const popDelta=Object.values(s.countries).reduce((n,c)=>n+c.pop,0)-popBefore;if(popDelta>=0)s.populationLedger.births+=popDelta;else s.populationLedger.deaths-=popDelta;arrivals(s);
+export function tick(s,n=1){for(let i=0;i<n;i++){s.month++;s.last={income:0,expenses:0,trade:0,tariff:0,serviceTrade:0,unpaid:0,recovery:0};s.monthlyForeignService={};for(const c of Object.values(s.countries)){c.portUsed=0;c.charterUsed=0;}for(const r of s.regions){r.portUsed=0;r.roadUsed=0;r.dispatchUsed=0;}const popBefore=Object.values(s.countries).reduce((n,c)=>n+c.pop,0);foreignTick(s);const popDelta=Object.values(s.countries).reduce((n,c)=>n+c.pop,0)-popBefore;if(popDelta>=0)s.populationLedger.births+=popDelta;else s.populationLedger.deaths-=popDelta;arrivals(s);
 for(const r of s.regions){const m=regionMetrics(r),payroll=Math.min(m.jobs,m.workers)*r.wage;
  let householdLoan=0;
  // Mobilize genuine household savings only under delegated private investment. A loan has a matching receivable;
@@ -262,7 +267,7 @@ for(const r of s.regions){
  }
  // Earn revenue on real surplus, with the same cargo/market checks as manual exports.
  if(r.policy.autoTrade&&r.food>.87&&r.waterCoverage>.85&&s.month%3===0){for(const k of ['electronics','medicine','equipment','steel','cement','boards','timber','wheat','rice']){
- const stock=r.stock[k],minimum=Math.max((r.zones||[]).reduce((v,z)=>v+(BUILDINGS[z.type].materials[k]||0),0),(r.last.used[k]||0)*reserve,k==='wheat'?r.people*.10:20);if(stock<=minimum+10)continue;
+ if(incoming(k)>0||wants.some(v=>v.k===k))continue;const stock=r.stock[k],minimum=Math.max(['equipment','boards','steel'].includes(k)?Math.max(8,r.people*.003)*Math.min(reserve,3):0,(r.zones||[]).reduce((v,z)=>v+(BUILDINGS[z.type].materials[k]||0),0),(r.last.used[k]||0)*reserve,k==='wheat'?r.people*.10:20);if(stock<=minimum+10)continue;
  if(dispatch(s,{type:'send',region:r.id,from:r.id,to:r.owner,good:k,qty:Math.min(stock-minimum,500),charter:true}))break;}}
 }
 for(const t of s.treaties.filter(t=>t.until===s.month))note(s,'expiry','Истёк договор с '+GEO[t.partner].ru,'Treaty expired with '+GEO[t.partner].name);s.treaties=s.treaties.filter(t=>t.until>s.month);
@@ -293,7 +298,16 @@ export function metrics(s){
  const food=sum(s.regions.map(r=>r.food*r.people))/Math.max(1,pop),worstFood=s.regions.length?Math.min(...s.regions.filter(r=>r.people>0).map(r=>r.food),1):0;
  return {pop,gdp,food,worstFood,water:sum(s.regions.map(r=>r.waterCoverage*r.people))/Math.max(1,pop),worstWater:s.regions.length?Math.min(...s.regions.filter(r=>r.people>0).map(r=>r.waterCoverage),1):0,influence,rank,categories,shares,categoryRanks,qualityRank:1+models.filter(x=>x.perCapita>ours.perCapita).length,perCapita:ours.perCapita,neighbors:ranked.slice(Math.max(0,rank-3),rank+2),status,recognition,stability:ours.stability,world:models.length,area:sum(s.regions.map(r=>r.area)),employment:sum(s.regions.map(r=>r.employment)),army:ours.values.military,stock:Object.fromEntries(goods.map(k=>[k,sum(s.regions.map(r=>r.stock[k]))]))};
 }
-export function forecast(s,r,good,days){const net=(r.last.production[good]||0)-(r.last.used[good]||0)-r.stock[good]*GOODS[good].spoil*.35;let qty=r.stock[good]+net*days/30;for(const sh of s.shipments)if(sh.to===r.id&&sh.good===good&&sh.eta<=s.month+days/30)qty+=sh.qty*.96;return Math.max(0,qty);}
+export function forecast(s,r,good,days){const net=(r.last.production[good]||0)-(r.last.used[good]||0)-r.stock[good]*GOODS[good].spoil*.35;let qty=r.stock[good]+net*days/30;
+ const end=s.month+days/30
+ for(const load of r.dockLoads||[])if(load.path&&load.eta<=end)qty+=load.cargo[good]||0
+ for(const sh of s.shipments){
+   if(sh.to!==r.id||sh.good!==good)continue
+   const feeder=sh.sea?quay(r):null
+   const trips=sh.sea?Math.max(0,Math.floor(end-sh.eta-(feeder?.months??Infinity)+1)):0
+   if(sh.eta<=end)qty+=.96*(sh.sea?Math.min(sh.qty,trips*(feeder?.limit||0)):sh.qty)
+ }
+ return Math.max(0,qty);}
 export function serialize(s){return JSON.stringify(s);}
 export function restore(str){const s=JSON.parse(str);if(![2,3,4].includes(s.version)||!Array.isArray(s.regions)||!s.countries||Object.keys(s.countries).length!==Object.keys(GEO).length||!s.ledger)throw Error('Unsupported or invalid save');if(s.version===2){s.version=3;for(const k of goods){s.ledger.initial[k]??=0;s.ledger.source[k]??=0;s.ledger.sink[k]??=0;}for(const c of Object.values(s.countries)){for(const k of goods){c.stock[k]??=0;c.deposits[k]??=0;c.price[k]??=GOODS[k].price;}c.industry??=c.gdp*.22;c.default??=false;for(const k of FINITE)if(!c.deposits[k])c.deposits[k]=Math.max(0,need(c,k)*3000);}for(const r of s.regions){initRegional(r,{old:true});r.portPoint??=r.coastal?r.center:null;}initState(s);note(s,'migration','Сохранение 0.2 перенесено; новые товары начинаются с нулевых запасов','0.2 save migrated; new goods begin with zero stocks');}else initState(s);if(s.version<4){const primary=s.regions[0];if(primary?.policy.autoImport||primary?.policy.autoBuild){for(const r of s.regions.slice(1))if(!r.policy.autoImport&&!r.policy.autoBuild&&!r.policy.private){r.policy={...primary.policy,source:r.owner};}}s.version=4;note(s,'migration','Сохранение перенесено в 0.4; балансы сохранены','Save migrated to 0.4; balances preserved');}const a=audit(s);if(!Number.isFinite(a.min)||a.min<-.001||!Number.isFinite(a.relative)||a.relative>1e-6||a.moneyRelative>1e-8||!Number.isFinite(a.popError)||Math.abs(a.popError)>Math.max(5,s.populationLedger.initial*1e-7)||Math.abs(a.areaError)>1)throw Error('Corrupt save: balance');return s;}
 export function createObserver(seed=1){const s={version:VERSION,month:0,rng:seed>>>0,next:1,nation:{name:'Observer',flag:'#d4af64',status:'observer'},treasury:0,debt:0,bank:{cash:1e13},countries:makeWorld(),regions:[],parcels:[],ships:[],shipyards:[],shipments:[],foreignShipments:[],contracts:[],treaties:[],events:[],history:[],ledger:{source:zeros(),sink:zeros(),initial:zeros(),money:0},tax:.15,war:null,blockade:0,default:false,everDefault:false,last:{income:0,expenses:0,trade:0},tradeValue:0,tradeDelivered:0,tech:.1,recognitions:0,observer:true};initState(s);s.ledger.initial=material(s);s.ledger.money=moneyTotal(s);return s;}

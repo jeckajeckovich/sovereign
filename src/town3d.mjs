@@ -1,5 +1,6 @@
+import {budgetSheet,negotiationSheet} from './city-panels.mjs'
 import {civic} from './architecture.mjs'
-import {coverage,utilities} from './municipal.mjs'
+import {coverage,utilities,quay} from './municipal.mjs'
 import * as T from 'three';
 import {GEO,rings} from './geography.mjs';
 import {plan,onLand,distance} from './district.mjs';
@@ -112,12 +113,12 @@ if(home&&index%3===1){
  playing=false;$('#run3').textContent='▶';
  const dialog=document.createElement('dialog');root.append(dialog);
  const good=document.createElement('select');for(const [k,g] of Object.entries(GOODS))good.add(new Option(t(g.ru,g.en),k));
- good.value='equipment';
+ good.value=steps[lesson]?.[0]==='export'?'boards':'equipment';
  const partner=document.createElement('select');for(const id of Object.keys(s.countries))partner.add(new Option(id,id));partner.value=r.owner;
  const qty=document.createElement('input');qty.type='number';qty.min=1;qty.value=25;
  const info=document.createElement('p'),title=document.createElement('h3');title.textContent=t('Торговый порт · тонны','Harbour · tonnes');
  dialog.append(title,partner,good,qty,info);
- function refresh(){info.textContent=t('На складе ','In store ')+r.stock[good.value].toFixed(1)+' t · '+t('В гавани ','Dock ')+(r.dockLoads||[]).reduce((n,q)=>n+(q.cargo[good.value]||0),0).toFixed(1)+' t'}
+ function refresh(){info.textContent=t('На складе ','In store ')+r.stock[good.value].toFixed(1)+' t · '+t('В гавани ','Dock ')+(r.dockLoads||[]).filter(q=>!q.path).reduce((n,q)=>n+(q.cargo[good.value]||0),0).toFixed(1)+' t'+t(' · В машинах ',' · In trucks ')+(r.dockLoads||[]).filter(q=>q.path).reduce((n,q)=>n+(q.cargo[good.value]||0),0).toFixed(1)+' t'+(r.buildings.port&&!quay(r)?t(' · Откройте дорогу к порту',' · Reopen port road'):'')}
  good.onchange=refresh;refresh()
  for(let dir of ['import','export','close']){
  const btn=document.createElement('button');btn.id='order-'+dir;btn.textContent=dir==='import'?t('Импорт','Import'):dir==='export'?t('Экспорт','Export'):t('Назад','Back');
@@ -127,7 +128,9 @@ if(home&&index%3===1){
  dialog.append(btn)}
  dialog.onclose=()=>dialog.remove();dialog.showModal()
  };
- const diplomacy=document.createElement('button');diplomacy.id='diplomacy3';diplomacy.textContent=t('Договоры','Treaties');diplomacy.onclick=()=>close('diplomacy');field.append(diplomacy);
+ const diplomacy=document.createElement('button');diplomacy.id='diplomacy3';diplomacy.textContent=t('Договоры','Treaties');function pauseSheet(){playing=false;keys.clear();$('#run3').textContent='▶'}
+ diplomacy.onclick=()=>{pauseSheet();negotiationSheet(root,s,r,t,act,()=>close('diplomacy'),rebuild)};field.append(diplomacy);
+ const fiscal=document.createElement('button');fiscal.id='fiscal';$('.hud').insertBefore(fiscal,$('#home3'));fiscal.onclick=()=>{pauseSheet();budgetSheet(root,s,t,act)};
  const auto=document.createElement('button');auto.id='auto';field.append(auto);
  function label(){auto.textContent=t('Автоторговля','Auto trade')+(r.policy.autoTrade&&r.policy.autoImport?' ✓':' ○')}
  label();auto.onclick=()=>{const on=!(r.policy.autoImport&&r.policy.autoTrade);act({type:'policy',policy:{autoTrade:on,autoImport:on}});label()};
@@ -154,7 +157,8 @@ if(home&&index%3===1){
  const a=xy(x.point);sites.push({k,a,stage:x.until?1-(x.until-s.month)/(B[k].months+(x.delay||0)):1,rot:x.rot||0,x});
  if(x.route){const [from,to]=x.route.map(xy);road(from,to,['road','bridge'].includes(k)?1.65:.75,x.closed?0xa84439:x.paved?0x59646e:0xcbaa77,k==='bridge');
  for(const l of [...(x.loads||[]),...(x.until&&s.month<x.started+x.delay?[{start:x.started,eta:x.started+x.delay}]:[])])vehicles.push({path:(l.path||x.path||x.route).map(xy),l})}}
- for(const l of r.dockLoads||[])vehicles.push({path:l.path.map(xy),l});
+ for(const sh of s.shipments)if(sh.from===r.id&&sh.landLeg&&sh.depart>s.month)vehicles.push({path:sh.landLeg.path.map(xy),l:sh.landLeg});
+ for(const l of r.dockLoads||[])if(l.path)vehicles.push({path:l.path.map(xy),l});
  for(const zone of r.zones||[]){
  const a=xy(zone.point);sites.push({k:zone.type,a,zone,stage:0});base.set(a[0],H(...a)+.16,a[1]);angle=0;
  const color={housing:0x72e489,sawmill:0xe3b046,office:0x58c9f4}[zone.type];
@@ -174,6 +178,10 @@ if(home&&index%3===1){
  });flush(town);
  mini.fillStyle='#327a8a';mini.fillRect(0,0,160,130);mini.drawImage(mask,0,0,160,130);mini.fillStyle='#ffda91';for(let {a} of sites)mini.fillRect(80+a[0]*.625,65+a[1]*.508,3,3);
  coach();
+ const balance=s.last.income-s.last.expenses;
+ fiscal.textContent=(balance>=0?'+':'−')+'$'+Math.round(Math.abs(balance)).toLocaleString();
+ fiscal.title=t('Месячный баланс и налог','Monthly balance and tax');
+ fiscal.style.color=balance<0?'#ffc28c':'#a8e3c1';
  const pc=r.last.populationChange;
  $('.hud b').title=pc?t('Родились / умерли / прибыли / уехали ','Births / deaths / arrivals / departures ')+Object.values(pc).map(v=>v.toFixed(1)).join(' / '):'';
  $('.hud b').textContent=(2027+Math.floor(s.month/12))+' · '+(1+s.month%12)+'   $'+Math.round(s.treasury).toLocaleString()+'   '+t('Жители ','People ')+Math.round(r.people)+'   '+t('Работают ','Employed ')+Math.round(r.employment||0)+'   '+t('Еда / вода / ток ','Food / water / power ')+[r.food,r.waterCoverage,r.last.powerCoverage].map(n=>n==null?'—':Math.round(n*100)+'%').join(' / ')+'   '+t('Доски ','Boards ')+Math.floor(r.stock.boards)+' t   '+t('Сталь ','Steel ')+Math.floor(r.stock.steel)+' t';
@@ -181,7 +189,7 @@ if(home&&index%3===1){
  const target=new V(),focus=new V();let yaw=.55,pitch=.72,dist=82,zoom=82;
  function home(){target.set(0,0,0);zoom=82;yaw=.55;pitch=.72}
  $('#home3').onclick=home;$('#mini3').onclick=e=>target.set((e.offsetX/160-.5)*256,0,(e.offsetY/130-.5)*256);
- const keys=new Set();function down(e){if(e.target.tagName==='SELECT'&&e.code.startsWith('Arrow'))return;if(!lesson&&/^Key[WASDQE]$/.test(e.code))skip();keys.add(e.code);e.stopImmediatePropagation();if(e.code==='KeyR')turn();if(e.code==='Home')home();if(e.code==='Escape')close();if(e.code==='Space'){e.preventDefault();$('#run3').click()}}
+ const keys=new Set();function down(e){if(root.querySelector('dialog[open]')){e.stopImmediatePropagation();return}if(e.target.tagName==='SELECT'&&e.code.startsWith('Arrow'))return;if(!lesson&&/^Key[WASDQE]$/.test(e.code))skip();keys.add(e.code);e.stopImmediatePropagation();if(e.code==='KeyR')turn();if(e.code==='Home')home();if(e.code==='Escape')close();if(e.code==='Space'){e.preventDefault();$('#run3').click()}}
  function up(e){keys.delete(e.code)}
  window.addEventListener('keydown',down,true);window.addEventListener('keyup',up);
  function close(dest){closed=true;window.removeEventListener('keydown',down,true);window.removeEventListener('keyup',up);window.removeEventListener('resize',quality);scene.traverse(o=>{o.dispose?.();o.geometry?.dispose();o.material?.dispose()});tile.dispose();gl.dispose();root.remove();exit(dest)}
@@ -289,7 +297,7 @@ let bench=null;
  if(playing)for(const q of r.queue.filter(q=>q.route&&q.started+q.delay<=s.month).slice(0,5)){
  const [a,b]=xy(q.point),x=a+Math.cos(now*.001)*2,z=b+Math.sin(now*.001)*2;
  base.set(x,H(x,z),z);angle=now*.001;part(1,blue,0,.46,0,.35,.9,.35);part(3,0xffc54a,0,1,0,.46,.44,.46)}
- if(r.portPoint&&r.buildings.port)for(const sh of s.shipments.filter(v=>v.transport!=='road'&&(v.from===r.id||v.to===r.id)).slice(0,1)){
+ if(r.portPoint&&r.buildings.port)for(const sh of s.shipments.filter(v=>v.depart<=s.month&&v.transport!=='road'&&(v.from===r.id||v.to===r.id)).slice(0,1)){
  const [a,b]=xy(r.portPoint);const travel=sh.to===r.id?1-(s.month+clock-sh.depart)/Math.max(1,sh.eta-sh.depart):(s.month+clock-sh.depart)/Math.max(1,sh.eta-sh.depart);
  const offshore=Math.min(30,Math.max(0,travel*30))/Math.max(1,Math.hypot(a,b));base.set(a*(1+offshore),.25,b*(1+offshore));angle=.4;part(0,blue,0,.38,3,2,.8,5);part(0,cream,0,1.2,4.5,1.8,1.5,1.4);part(0,red,0,1,2,1.7,.7,2)}
  for(const {path,l} of vehicles.slice(0,[8,18,36][$("#quality3").selectedIndex])){

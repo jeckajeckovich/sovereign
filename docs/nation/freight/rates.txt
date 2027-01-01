@@ -1,0 +1,28 @@
+0.15 -1386461 12158 389112 1 3.486886930789965e-14 {
+  incomeTax: 29378,
+  businessTax: 8314,
+  administration: 60442,
+  income: 39034,
+  expenses: 62142
+}
+0.22 -612647 12158 359812 1 3.408353441357759e-14 {
+  incomeTax: 43087,
+  businessTax: 7521,
+  administration: 60442,
+  income: 51931,
+  expenses: 62142
+}
+0.26 -170485 12158 343071 1 3.392646743471317e-14 {
+  incomeTax: 50920,
+  businessTax: 7067,
+  administration: 60442,
+  income: 59300,
+  expenses: 62142
+}
+0.3 271664 12158 326330 1 3.251286462493346e-14 {
+  incomeTax: 58753,
+  businessTax: 6614,
+  administration: 60442,
+  income: 66670,
+  expenses: 62142
+}

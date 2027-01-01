@@ -86,3 +86,27 @@ test('road crossing water requires a bridge and both banks in territory',async()
  assert.equal(plan(r,'bridge',[.03,0]).error,undefined)
  assert.equal(plan(r,'bridge',[.015,0]).error,'outside')
 })
+test('export load is reserved once and travels inland before the maritime leg',()=>{
+ const s=make(),r=s.regions[0],initial=r.stock.boards
+ assert.ok(act(s,{type:'send',from:r.id,region:r.id,to:'AUS',good:'boards',qty:10,transport:'sea',charter:true}).ok)
+ const sh=s.shipments.at(-1)
+ assert.equal(sh.landLeg.eta,sh.depart);assert.ok(sh.depart>s.month&&sh.eta>sh.depart)
+ assert.equal(r.stock.boards,initial-10);assert.equal(sh.qty,10)
+ const copy=restore(serialize(s));tick(copy,sh.depart);assert.equal(copy.regions[0].exportsReceived||0,0)
+ tick(copy,sh.eta-sh.depart);assert.ok(copy.regions[0].exportsReceived>0);assert.ok(audit(copy).relative<1e-8)
+})
+test('a cut port feeder queues imports until a connected truck can depart',async()=>{
+ const {dray,unload}=await import('../src/municipal.mjs')
+ const r={center:[0,0],condition:1,sites:[{type:'road',closed:true,route:[[0,0],[.1,0]]},{type:'port',point:[.11,0],route:[[.1,0],[.11,0]]}],stock:{steel:0},buildings:{warehouse:1,port:1,road:1}}
+ const s={month:0}
+ unload(s,r,'steel',130);dray(s,r)
+ assert.equal(r.dockLoads[0].queued,0);assert.equal(r.stock.steel,0)
+ r.sites[0].closed=false
+ const step=()=>{s.month++;r.dispatchUsed=0;dray(s,r);assert.equal(r.stock.steel+r.dockLoads.reduce((n,l)=>n+l.cargo.steel,0),130)}
+ step();assert.deepEqual(r.dockLoads[0].path,[[.11,0],[.1,0],[0,0]])
+ assert.equal(r.dockLoads[0].cargo.steel,105);assert.equal(r.dockLoads[1].cargo.steel,25)
+ const {forecast}=await import("../src/living.mjs")
+ r.last={production:{},used:{}};s.shipments=[]
+ assert.equal(forecast(s,r,"steel",0),0);assert.equal(forecast(s,r,"steel",90),105)
+ step();step();step();assert.equal(r.stock.steel,130)
+})
