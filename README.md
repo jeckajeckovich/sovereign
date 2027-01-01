@@ -1,8 +1,8 @@
 # SOVEREIGN: Road to Supremacy
-**0.3.0 Alpha — Foundations of Power**. Modern alternate scenario, 2027.
+**0.4.0 Alpha — Rise of Nations**. Modern alternate scenario, 2027.
 
 ## Играть / Play
-[GitHub Releases](https://github.com/jeckajeckovich/sovereign/releases) — Windows x64 portable ZIP and autonomous HTML when published. Extract all ZIP contents, launch SOVEREIGN.exe. Offline; no account/API. See [launch instructions and caveats](docs/release-notes-0.3.0.md).
+[GitHub Releases](https://github.com/jeckajeckovich/sovereign/releases) — Windows x64 portable ZIP and autonomous HTML when published. Extract all ZIP contents, launch SOVEREIGN.exe. Offline; no account/API. See [launch instructions and caveats](docs/release-notes-0.4.0.md).
 For source checkout: Node.js 22+, Python 3.
 ```sh
 npm ci
@@ -11,10 +11,13 @@ npm run build
 npm run package:windows
 ```
 Open dist/index.html for browser version. Package script verifies and wraps official Windows Electron runtime; builds an unsigned portable ZIP and checksums in release/.
-`npm run simulate:foundations` runs 200 campaigns, 200 years; SIM_COUNT, SIM_MONTHS and SIM_WORKERS can override.
+`npm run simulate:rise` runs 300 campaigns, 200 years; SIM_COUNT, SIM_MONTHS and SIM_WORKERS can override.
 `npm run simulate` is the older 0.2 strategy driver and is not directly equivalent to the baseline snapshots.
 - [0.2 audit](docs/audit-v020.md)
+- [0.4 release notes](docs/release-notes-0.4.0.md)
 - [0.3 release notes](docs/release-notes-0.3.0.md)
+- [0.3 audit and Meridian replay](docs/audit-v030.md)
+- [0.4 QA](docs/testing-rise.md)
 - [Data and licenses](docs/data.md)
 - [0.2 test report](docs/testing-living.md)
 - [0.2 matched baseline](docs/foundations-baseline-20.json)

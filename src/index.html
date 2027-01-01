@@ -7,13 +7,13 @@
 <main id="layout" class="setup">
  <nav id="nav" class="hidden"></nav>
  <section id="mapPanel">
-  <div class="mapTop"><div><span class="eyebrow" id="mapEyebrow">ПЛАНЕТА ЗЕМЛЯ / 2027</span><h1 id="mapTitle">Основание государства</h1><p id="mapSub">Выберите территорию для начала кампании.</p></div><select id="layer" aria-label="Слой карты"></select></div>
-  <div id="mapWrap"><canvas id="world" aria-label="Карта мира"></canvas><div id="mapTip" class="mapTip hidden"></div><div class="mapControls"><button id="zoomIn" title="Zoom in">+</button><button id="zoomOut" title="Zoom out">−</button><button id="resetMap" title="Reset view">⌂</button></div><div class="mapLegend" id="mapLegend"></div></div>
+  <div class="mapTop"><div><span class="eyebrow" id="mapEyebrow">ПЛАНЕТА ЗЕМЛЯ / 2027</span><h1 id="mapTitle">Основание государства</h1><p id="mapSub">Выберите территорию для начала кампании.</p></div><div class="mapTools"><input id="countrySearch" list="countryList" aria-label="Country search" placeholder="Страна / Country"><datalist id="countryList"></datalist><button id="searchCountry" title="Search">⌕</button><select id="layer" aria-label="Слой карты"></select></div></div>
+  <div id="alertStrip" class="alertStrip hidden"></div><div id="mapWrap"><canvas id="regionMap" class="atlasRegion hidden" aria-label="Региональная карта"></canvas><div id="regionTip" class="regionTip" hidden></div><canvas id="world" aria-label="Карта мира"></canvas><div id="mapTip" class="mapTip hidden"></div><div class="mapControls"><button id="zoomIn" title="Zoom in">+</button><button id="zoomOut" title="Zoom out">−</button><button id="resetMap" title="Reset view">⌂</button></div><div class="mapLegend" id="mapLegend"></div></div>
   <div id="mapBottom"><span id="mapStatus"></span><span>Natural Earth · 1:50m</span></div>
   <section id="bottomPanel"></section>
  </section>
  <aside id="side"></aside>
 </main>
 <div id="mainMenu" class="overlay"><div id="menuContent" class="menuCard"></div></div><div id="toast" role="status" aria-live="polite"></div>
-<footer id="footer">SOVEREIGN / 0.3.0 ALPHA · FOUNDATIONS OF POWER · Альтернативный сценарий · Не отражает реальных территориальных соглашений</footer>
+<footer id="footer">SOVEREIGN / 0.4.0 ALPHA · RISE OF NATIONS · Альтернативный сценарий · Не отражает реальных территориальных соглашений</footer>
 <script>/*__DATA__*/</script><script>/*__JS__*/</script></body></html>
