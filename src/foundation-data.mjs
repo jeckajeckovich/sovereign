@@ -20,6 +20,9 @@ export const BUILDINGS={...OLD_BUILDINGS,
  university:b('Университет','University',220000,6,65,2400,{boards:50,steel:30,equipment:15},null),
  office:b('Центр услуг','Service center',150000,4,120,1500,{boards:30,steel:12,equipment:16},null,.25),
  research:b('НИИ','Research institute',270000,6,90,2200,{steel:30,equipment:28,boards:25},null,.5),
+ treatment:b('Очистные сооружения','Water treatment',64000,4,18,750,{boards:8,steel:6,equipment:3},null),
+ recycling:b('Сортировка отходов','Recycling yard',46000,3,14,550,{boards:12,steel:4,equipment:2},null),
+ bridge:b('Мост','Bridge',165000,6,12,1700,{stone:80,steel:45,cement:35},null),
  road:b('Транспортный узел','Road hub',90000,3,20,900,{stone:100,cement:30,equipment:4},null)
 };
 export const CROPS={wheat:{building:'farm',yield:1100,length:4,seasonN:[3,7],seasonS:[9,1],water:.18,seed:.035},rice:{building:'riceFarm',yield:950,length:5,seasonN:[4,7],seasonS:[10,1],water:.65,seed:.04},vegetables:{building:'garden',yield:260,length:2,seasonN:[3,6,9],seasonS:[9,12,3],water:.25,seed:.015}};

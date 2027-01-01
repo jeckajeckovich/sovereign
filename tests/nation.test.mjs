@@ -40,3 +40,49 @@ test('a closed feeder prevents new sawmill loads, reopening restores them withou
  tick(s);assert.ok(x.loads.some(v=>v.path.length===3))
  assert.ok(audit(restore(serialize(s))).relative<1e-8)
 })
+test('quarterly zoning consumes capital and materials and rejects an occupied parcel',()=>{
+ const s=make(),r=s.regions[0],point=[r.center[0]+.01,r.center[1]]
+ const order={type:'zone',point,building:'office'}
+ assert.ok(act(s,order).ok);assert.equal(act(s,order).ok,false)
+ assert.equal(act(s,{type:'build',building:'housing',point}).ok,false)
+ tick(s,2);assert.equal(r.queue.length,0);tick(s)
+ const x=r.queue.find(q=>q.private)
+ assert.ok(x.cargo.equipment>0);assert.equal(r.zones.length,0)
+ tick(s,x.until-s.month);assert.equal(r.privateBuildings.office,1)
+ assert.ok(audit(s).relative<1e-8)
+})
+test('sea import cannot be spent before inland delivery, even after restore',()=>{
+ const s=make(),r=s.regions[0]
+ assert.ok(act(s,{type:'send',from:'AUS',to:r.id,region:r.id,qty:40,good:'steel',transport:'sea',charter:true}).ok)
+ const sh=s.shipments[0];assert.ok(sh.sea)
+ tick(s,sh.eta)
+ assert.ok(r.dockLoads[0].cargo.steel>0)
+ const copy=restore(serialize(s));tick(copy,r.dockLoads[0].eta-s.month)
+ assert.equal(copy.regions[0].dockLoads.length,0);assert.ok(audit(copy).relative<1e-8)
+})
+test('harvest leaves a local depot as freight and balances after reload',()=>{
+ const s=make(),r=s.regions[0]
+ tick(s,2)
+ assert.ok(r.sites.some(q=>q.type==='farm'&&q.loads.some(l=>l.cargo.wheat>0)))
+ const copy=restore(serialize(s));tick(copy,24);assert.ok(audit(copy).relative<1e-8)
+})
+test('completed treatment changes real coverage, demolition removes it',async()=>{
+ const {coverage}=await import('../src/municipal.mjs')
+ const s=make(),r=s.regions[0]
+ assert.equal(coverage(r,'sewer',r.center),0)
+ assert.ok(act(s,{type:'build',building:'treatment',point:r.center}).ok)
+ tick(s,r.queue[0].until)
+ assert.ok(coverage(r,'sewer',r.center)>0)
+ assert.equal(coverage(r,'sewer',[r.center[0]+.2,r.center[1]]),0)
+ const index=r.sites.findIndex(v=>v.type==='treatment')
+ assert.ok(act(s,{type:'demolish',index}).ok)
+ assert.equal(coverage(r,'sewer',r.center),0)
+ assert.ok(audit(s).relative<1e-8)
+})
+test('road crossing water requires a bridge and both banks in territory',async()=>{
+ const {plan}=await import('../src/district.mjs')
+ const r={center:[0,0],geometry:[[[-.1,-.1],[.1,-.1],[.1,.1],[-.1,.1]],[[.01,-.03],[.02,-.03],[.02,.03],[.01,.03]]],queue:[],sites:[]}
+ assert.equal(plan(r,'road',[.03,0]).error,'crossing')
+ assert.equal(plan(r,'bridge',[.03,0]).error,undefined)
+ assert.equal(plan(r,'bridge',[.015,0]).error,'outside')
+})

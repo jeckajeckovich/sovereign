@@ -1,8 +1,10 @@
+import {civic} from './architecture.mjs'
+import {coverage,utilities} from './municipal.mjs'
 import * as T from 'three';
 import {GEO,rings} from './geography.mjs';
 import {plan,onLand,distance} from './district.mjs';
 import {BUILDINGS as B,GOODS} from './foundation-data.mjs';
-import {facilityThumb} from './region-view.mjs';
+
 const V=T.Vector3,pi=Math.PI;
 export function town3d(r,s,t,act,step,exit){
  const root=document.createElement('div');root.id='town3';document.body.append(root);
@@ -11,7 +13,7 @@ export function town3d(r,s,t,act,step,exit){
  let gl;try{gl=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch{root.remove();throw Error(t('WebGL 2 недоступен','WebGL 2 unavailable'))}
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.2,700),ray=new T.Raycaster(),sun=new T.DirectionalLight(0xffe4ab,2.45);
  scene.background=new T.Color(0xb4dcdf);scene.fog=new T.FogExp2(0xc2e0d8,.0045);scene.add(new T.HemisphereLight(0xfff4dc,0x819797,1.65),sun);sun.position.set(-60,90,38);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-70,right:70,top:70,bottom:-70,far:240});sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.12;
- const quality=()=>{gl.setPixelRatio([.55,.85,Math.min(1.5,devicePixelRatio)][$('#quality3').selectedIndex]);gl.shadowMap.enabled=$('#quality3').selectedIndex>0;gl.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};quality();$('#quality3').onchange=quality;window.addEventListener('resize',quality);
+ gl.shadowMap.autoUpdate=false;const quality=()=>{gl.shadowMap.needsUpdate=true;gl.setPixelRatio([.55,.85,Math.min(1.5,devicePixelRatio)][$('#quality3').selectedIndex]);gl.shadowMap.enabled=$('#quality3').selectedIndex>0;gl.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};quality();$('#quality3').onchange=quality;window.addEventListener('resize',quality);
  const coords=r.geometry.flat(),span=Math.max(...[0,1].map(i=>Math.max(...coords.map(p=>p[i]))-Math.min(...coords.map(p=>p[i])))),scale=108/span,xy=p=>[(p[0]-r.center[0])*scale,(r.center[1]-p[1])*scale],geo=(x,z)=>[r.center[0]+x/scale,r.center[1]-z/scale];
  let seed=12345+Math.floor(Math.abs(r.center[0]*1345)),rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const mask=document.createElement('canvas');mask.width=mask.height=512;const ctx=mask.getContext('2d');ctx.fillStyle="#668557";ctx.setTransform(2,0,0,2,256,256);
@@ -24,7 +26,13 @@ export function town3d(r,s,t,act,step,exit){
  const mesh=(g,m)=>{let o=new T.Mesh(g,m);scene.add(o);o.receiveShadow=true;return o},ground=new T.PlaneGeometry(246,246,188,188);ground.rotateX(-pi/2);let pos=ground.attributes.position,colors=[];
  for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=H(x,z);pos.setY(i,h);let beach=!land(x+2,z)||!land(x-2,z)||!land(x,z+2)||!land(x,z-2);let c=new T.Color(h<0?0x72bfc0:beach?0xeacc91:h>8?0x938d78:h>4?north?0x497566:dry?0xa58956:0x64824a:grass);c.multiplyScalar(.89+.19*rand());colors.push(c.r,c.g,c.b)}
  ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));ground.computeVertexNormals();const terrain=mesh(ground,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));
- const sea=mesh(new T.PlaneGeometry(800,800).rotateX(-pi/2),new T.MeshStandardMaterial({color:tropical?0x149eab:north?0x386e85:0x247f96,roughness:.35}));
+ const waterTile=document.createElement('canvas');waterTile.width=waterTile.height=256;
+ const waves=waterTile.getContext('2d');waves.fillStyle='#fafafa';waves.fillRect(0,0,256,256);
+ for(let j=0;j<200;j++){
+ const x=rand()*256,y=rand()*256;waves.strokeStyle='rgba(77,161,184,.23)';waves.lineWidth=rand()*1.8;
+ waves.beginPath();waves.moveTo(x,y);waves.quadraticCurveTo(x+4,y+1.8,x+8+rand()*8,y);waves.stroke()}
+ const tile=new T.CanvasTexture(waterTile);tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.repeat.set(31,31);
+ const sea=mesh(new T.PlaneGeometry(800,800).rotateX(-pi/2),new T.MeshStandardMaterial({map:tile,color:tropical?0x149eab:north?0x386e85:0x247f96,roughness:.35}));
  const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,10),new T.ConeGeometry(.5,1,7),new T.DodecahedronGeometry(.5),new T.ConeGeometry(.707,1,4).rotateY(pi/4)];
  const material=new T.MeshStandardMaterial({flatShading:true}),dummy=new T.Object3D();
  let batch=[],base=new V(),angle=0;
@@ -40,17 +48,24 @@ export function town3d(r,s,t,act,step,exit){
  flush(forest);
  const cream=0xffe3ae,wood=0x865134,blue=0x345666,red=0xc05b3f,stone=0xabb6b0;
  function model(k,x,z,rot=0,stage=1,index=0){
- base.set(x,Math.max(.28,H(x,z)),z);angle=rot*pi/2;
+ base.set(x,Math.max(.28,H(x,z)),z);angle=k==='port'?Math.atan2(x,z):rot*pi/2;
  const box=(...a)=>part(0,...a),tube=(...a)=>part(1,...a);
  function hut(a,b,w,d,h,c){box(cream,a,h/2,b,w,h,d);part(4,c,a,h+.48,b,w+.46,1.05,d+.46);box(wood,a,.52,b+d/2+.02,.48,1,.09);for(let j of [-1,1]){box(blue,a+j*w*.31,h*.61,b+d/2+.04,.43,.56,.08);box(blue,a+w/2+.01,h*.6,b+j*d*.21,.07,.55,.44)}box(stone,a+w*.26,h+.51,b-.25,.32,1.45,.35)}
  box(0xb7a27a,0,-.27,0,4.5,.65,3.9);
  if(stage<1){for(let a of [-2,2])for(let b of [-1.65,1.65])box(wood,a,1,b,.13,2.3,.13);for(let y of [.55,1.5])box(wood,0,y,1.65,4.4,.13,.12);for(let j=0;j<4;j++)box(0xe7ba77,-.6,.15+j*.18,.6,2.3,.15,.5);if(stage<.45)return}
+ if(civic(k,box,tube,part,hut))return;
  if(k==='road'){box(0x777875,0,.05,0,4,.1,3.6);box(cream,0,.14,0,3,.03,.12);return}
- if(['farm','garden','riceFarm'].includes(k)){for(let j=0;j<11;j++)box(k==='farm'?0xe9b849:k==='garden'?0x6c973e:0xadd263,-2+j*.38,.22,0,.26,.35,3.7);hut(1,-1,1.75,1.4,1.2,red);return}
+ if(k==='garden'){for(let j=-1;j<=1;j++){box(0x487741,j*1.32,.15,0,1.19,.17,3.73);for(let i=-2;i<=2;i++){tube(wood,j*1.32,.52,i*.7,.09,.73,.09);part(3,i%2?0x72a642:0x3d8646,j*1.32,.94,i*.7,.85,1,.78)}}return}
+ if(k==='riceFarm'){box(0x509591,0,.16,0,4.14,.12,3.55);for(let j=-2;j<=2;j++)box(0xb5c95d,.8*j,.27,0,.22,.3,3.51);hut(-1,-1,1.2,1.12,1.02,blue);return}
+ if(k==='farm'){for(let j=0;j<11;j++)box(k==='farm'?0xe9b849:k==='garden'?0x6c973e:0xadd263,-2+j*.38,.22,0,.26,.35,3.7);hut(1,-1,1.75,1.4,1.2,red);return}
  if(['port','fishery'].includes(k)){for(let j=0;j<12;j++)box(0xbf8a57,0,.1,j*.43-1.8,4,.2,.39);box(0xe6ae46,1,2,0,.36,4,.36);box(0xe6ae46,1,4,1,.36,.31,4);box(blue,1,3,2.8,.07,2,.07);box(blue,-1,.5,0,1.4,.8,3);return}
- if(['water','oilfield','refinery'].includes(k)){for(let j of [-1,1]){tube(stone,j,1,0,1.75,2,1.75);tube(k==='water'?0x56bad2:blue,j,2,0,1.6,.12,1.6)}if(k==='water'){tube(cream,0,2,-1,.6,4,.6);tube(blue,0,4,-1,1.7,1.3,1.7);part(2,red,0,5,-1,2,.8,2)}return}
+ if(k==='oilfield'){for(let j of [-1,1])box(blue,0,1.35,j*.5,.28,2.7,.28);box(wood,0,2.76,0,3.7,.31,.5,.34);box(red,1.54,3.04,0,.48,.99,.55);tube(blue,1.59,1.36,0,.1,2.7,.1);return}
+ if(['water','refinery'].includes(k)){for(let j of [-1,1]){tube(stone,j,1,0,1.75,2,1.75);tube(k==='water'?0x56bad2:blue,j,2,0,1.6,.12,1.6)}if(k==='water'){tube(cream,0,2,-1,.6,4,.6);tube(blue,0,4,-1,1.7,1.3,1.7);part(2,red,0,5,-1,2,.8,2)}return}
  if(k==='solar'){for(let j of [-1,0,1])box(blue,0,.6,j,3.8,.15,.88,.23);return}
- if(['mine','quarry','coalMine','copperMine'].includes(k)){for(let i=0;i<9;i++)part(3,k==='coalMine'?0x404543:stone,Math.sin(i)*1.5,.6,Math.cos(i)*1.3,1.3,1+i%3*.5,1.6);box(wood,0,1.7,0,.3,3.4,.3);box(wood,0,3,0,3,.23,.3);return}
+ if(k==='quarry'){for(let j=0;j<4;j++)box(stone,0,.15+j*.38,-j*.42,4.2-.68*j,.48,3.6-j*.7);box(0xeabb49,1,.72,1,1,.82,.76);return}
+ if(k==='coalMine'){shedCoal();return}
+ function shedCoal(){hut(-.8,-.42,2,1.4,1.6,blue);for(let j=0;j<7;j++)part(3,0x343f45,.65+.8*Math.sin(j),.42,Math.cos(j),1,1.43,1);box(stone,0,1.24,1.4,3.6,.24,.41,.47)}
+ if(['mine','copperMine'].includes(k)){for(let i=0;i<9;i++)part(3,k==='coalMine'?0x404543:stone,Math.sin(i)*1.5,.6,Math.cos(i)*1.3,1.3,1+i%3*.5,1.6);box(wood,0,1.7,0,.3,3.4,.3);box(wood,0,3,0,3,.23,.3);return}
  const home=k==='housing',publicSite=['school','clinic','university','office','hotel'].includes(k);
 if(home&&index%3===1){
  for(let floor=0;floor<3;floor++){
@@ -69,42 +84,94 @@ if(home&&index%3===1){
  const town=new T.Group(),preview=new T.Group(),ghost=material.clone();ghost.transparent=true;ghost.opacity=.63;scene.add(town,preview);
  let vehicles=[],sites=[],key=null,p=null,rot=0,valid=false,playing=false,closed=false,drag=null,last=0,frames=0,since=performance.now(),next=0,hover=0;
  const clear=g=>{for(let o of g.children)o.dispose?.();g.clear()};
- function road(a,b,w,c){
+ function road(a,b,w,c,bridge=false){const level=(x,z)=>bridge?Math.max(.48,H(x,z)):H(x,z);
   let len=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])),prev=a;
-  for(let j=1;j<=len;j++){let u=j/len,x=a[0]+(b[0]-a[0])*u,z=a[1]+(b[1]-a[1])*u,y=H(x,z),dy=y-H(...prev);base.set((x+prev[0])/2,y-dy/2+.07,(z+prev[1])/2);angle=-Math.atan2(z-prev[1],x-prev[0]);part(0,c,0,0,0,Math.hypot(x-prev[0],z-prev[1],dy)+.09,.13,w,Math.atan2(dy,Math.hypot(x-prev[0],z-prev[1])));prev=[x,z]}
+  for(let j=1;j<=len;j++){let u=j/len,x=a[0]+(b[0]-a[0])*u,z=a[1]+(b[1]-a[1])*u,y=level(x,z),dy=y-level(...prev);base.set((x+prev[0])/2,y-dy/2+.07,(z+prev[1])/2);angle=-Math.atan2(z-prev[1],x-prev[0]);part(0,c,0,0,0,Math.hypot(x-prev[0],z-prev[1],dy)+.09,.13,w,Math.atan2(dy,Math.hypot(x-prev[0],z-prev[1])));if(w>1&&j%2)part(0,0xf7dfa0,0,.09,0,.55,.035,.09);
+ if(bridge&&j%3===0)part(1,stone,0,-.64,0,.44,1.4,.44);
+ prev=[x,z]}
  }
  root.insertAdjacentHTML('beforeend','<aside id="coach"><button id="hint"></button><button id="skip">›</button><button id="mute">×</button></aside><div id="tools"><button id="grid">⊞</button><button id="market"></button><button id="test">FPS</button></div>');
  $('#market').textContent=t('Торговля','Trade');$('#market').onclick=()=>close('trade');
- let snap=false,lesson=0,hidden=false;
+ let snap=false,roadSnap=false,lesson=0,hidden=false;
  const steps=[['','Осмотритесь с WASD или Q/E','Look around with WASD or Q/E'],['road','Поставьте узел дороги на суше','Place a road node on land'],['housing','Стройте жильё рядом с дорогой','Build homes near the road'],['water','Запас воды требует работающих насосов','Supply water with pumps'],['farm','Урожай поступает по сезону','Grow seasonal food'],['warehouse','Расширьте склад для грузов','Add freight storage'],['sawmill','Создайте рабочие места на лесопилке','Create jobs at a sawmill'],['port','Выберите берег у гавани','Select the waterfront'],['trade','Откройте рынок для импорта и экспорта','Open market for imports and exports']];
- const initial=new Set([...r.sites,...r.queue]);
+ const start=r.lessonStart??={month:s.month,jobs:r.employment||0,imports:r.importsReceived||0,exports:r.exportsReceived||0,agreements:s.treaties.length};
+ lesson=r.lessonIndex||0;
+ steps.splice(-2,2,['solar','Энергия без топлива · солнечная станция','Build solar to avoid fuel dependence'],['jobs','Занятость должна превысить исходную · запустите время','Run time to grow employment'],['zones','Выделите участок рядом с дорогой','Zone land within 2 km of a road'],['port','Постройте порт на побережье','Build a port at the shore'],['import','Закажите оборудование и дождитесь доставки','Import equipment and wait for arrival'],['export','Отправьте излишки досок за рубеж','Export surplus boards'],['treaty','Направьте предложение о торговле','Negotiate trade access']);
+ if(lesson>=steps.length||r.hideCoach)mute();
+ const magnet=document.createElement('button');magnet.textContent=t('К дороге','Road snap');magnet.onclick=()=>{roadSnap=!roadSnap;magnet.classList.toggle('active',roadSnap)};$('#tools').append(magnet);
+ const field=document.createElement('div');field.id='fields';root.append(field);
+ function selector(id,options){
+ const el=document.createElement('select');el.id=id;for(const [value,ru,en] of options)el.add(new Option(t(ru,en),value));field.append(el);return el}
+ let zoning=false,layer='';
+ const zoningSelect=selector('zones',[['','Зоны','Zone'],['housing','Жилая','Homes'],['office','Коммерция','Commerce'],['sawmill','Промышленность','Industry']]);
+ zoningSelect.onchange=()=>{key=zoningSelect.value||null;zoning=!!key;p=null;playing=false;$('#run3').textContent='▶';show()};
+ const layers=selector('services',[['','Слои','Layers'],['water','Вода','Water'],['power','Энергия','Power'],['sewer','Канализация','Sewer'],['waste','Отходы','Waste']]);
+ layers.onchange=()=>{layer=layers.value;rebuild();show()};
+ const logistics=document.createElement('button');logistics.id='orders';logistics.textContent=t('Поставки','Orders');field.append(logistics);
+ logistics.onclick=()=>{
+ playing=false;$('#run3').textContent='▶';
+ const dialog=document.createElement('dialog');root.append(dialog);
+ const good=document.createElement('select');for(const [k,g] of Object.entries(GOODS))good.add(new Option(t(g.ru,g.en),k));
+ good.value='equipment';
+ const partner=document.createElement('select');for(const id of Object.keys(s.countries))partner.add(new Option(id,id));partner.value=r.owner;
+ const qty=document.createElement('input');qty.type='number';qty.min=1;qty.value=25;
+ const info=document.createElement('p'),title=document.createElement('h3');title.textContent=t('Торговый порт · тонны','Harbour · tonnes');
+ dialog.append(title,partner,good,qty,info);
+ function refresh(){info.textContent=t('На складе ','In store ')+r.stock[good.value].toFixed(1)+' t · '+t('В гавани ','Dock ')+(r.dockLoads||[]).reduce((n,q)=>n+(q.cargo[good.value]||0),0).toFixed(1)+' t'}
+ good.onchange=refresh;refresh()
+ for(let dir of ['import','export','close']){
+ const btn=document.createElement('button');btn.id='order-'+dir;btn.textContent=dir==='import'?t('Импорт','Import'):dir==='export'?t('Экспорт','Export'):t('Назад','Back');
+ btn.onclick=()=>{if(dir==='close')return dialog.close();
+ const imp=dir==='import',res=act({type:'send',from:imp?partner.value:r.id,to:imp?r.id:partner.value,good:good.value,qty:+qty.value,charter:true});
+ refresh();info.textContent+=' · '+(res.ok?t('Отправлено, в пути ','Dispatched, ETA ')+(s.lastDispatch.eta-s.month)+t(' мес.',' mo.'):t(res.msg,res.en||'Check cargo, fuel, port and budget'));rebuild()};
+ dialog.append(btn)}
+ dialog.onclose=()=>dialog.remove();dialog.showModal()
+ };
+ const diplomacy=document.createElement('button');diplomacy.id='diplomacy3';diplomacy.textContent=t('Договоры','Treaties');diplomacy.onclick=()=>close('diplomacy');field.append(diplomacy);
+ const auto=document.createElement('button');auto.id='auto';field.append(auto);
+ function label(){auto.textContent=t('Автоторговля','Auto trade')+(r.policy.autoTrade&&r.policy.autoImport?' ✓':' ○')}
+ label();auto.onclick=()=>{const on=!(r.policy.autoImport&&r.policy.autoTrade);act({type:'policy',policy:{autoTrade:on,autoImport:on}});label()};
+
  function coach(){
  if(hidden)return;
- const [k,ru,en]=steps[lesson],q=r.queue.find(x=>!initial.has(x)&&x.building===k);
- if(k&&r.sites.some(x=>!initial.has(x)&&x.type===k)){skip();return}
+ const [k,ru,en]=steps[lesson],q=r.queue.find(x=>x.building===k);
+ if((k==='jobs'&&r.employment>start.jobs)||(k==='zones'&&(r.zones?.length||r.sites.some(x=>x.private)))||(k==='import'&&r.importsReceived>start.imports)||(k==='export'&&r.exportsReceived>start.exports)||(k==='treaty'&&s.treaties.length>start.agreements)||k&&r.sites.some(x=>x.built>start.month&&x.type===k)){skip();return}
  $('#hint').textContent=(lesson+1)+'/'+steps.length+' · '+(q?t('Запустите время ▶ Осталось ','Run time ▶ Remaining ')+Math.max(0,q.until-s.month)+t(' мес.',' mo.'):t(ru,en));
  root.querySelectorAll('.goal').forEach(x=>x.classList.remove('goal'));
- const el=q?$('#run3'):k==='trade'?$('#market'):root.querySelector('[data-kind="'+k+'"]');
- el?.classList.add('goal');$('#hint').onclick=()=>{if(!q)el?.click();else if(!playing)el.click()}
+ const el=q?$('#run3'):k==='zones'?zoningSelect:k==='jobs'?$('#run3'):k==='treaty'?diplomacy:['import','export'].includes(k)?logistics:root.querySelector('[data-kind="'+k+'"]');
+ el?.classList.add('goal');$('#hint').onclick=()=>{if(k==='zones'){zoningSelect.value='office';zoningSelect.onchange()}else if(!q)el?.click();else if(!playing)el.click()}
  }
- function mute(){hidden=true;$('#coach').hidden=true;root.querySelectorAll('.goal').forEach(x=>x.classList.remove('goal'))}
- function skip(){if(++lesson>=steps.length)mute();else coach()}
+ function mute(){r.hideCoach=true;hidden=true;$('#coach').hidden=true;root.querySelectorAll('.goal').forEach(x=>x.classList.remove('goal'))}
+ function skip(){r.lessonIndex=lesson+1;if(++lesson>=steps.length)mute();else coach()}
  $('#skip').onclick=skip;$('#mute').onclick=mute;
  const lines=[];for(let i=-54;i<=54;i+=3)for(let j=-54;j<54;j++)for(let a of [0,1])for(let b of [0,1]){
  const x=a?i:j+b,z=a?j+b:i;lines.push(x,H(x,z)+.12,z)}
  const grid=new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(lines,3)),new T.LineBasicMaterial({color:0xfff1bc,transparent:true,opacity:.35}));grid.visible=false;scene.add(grid);
  $('#grid').title=t('Привязка к сетке','Snap to grid');$('#grid').onclick=()=>{grid.visible=snap=!snap;$('#grid').classList.toggle('active',snap)};
  const mini=$('#mini3').getContext('2d');function rebuild(){
- clear(town);vehicles=[];sites=[];let counts={};
+ gl.shadowMap.needsUpdate=true;clear(town);vehicles=[];sites=[];let counts={};
  for(const x of [...r.sites,...r.queue]){let k=x.type||x.building;if(!x.point)continue;if(x.type)counts[k]=(counts[k]||0)+1;
  const a=xy(x.point);sites.push({k,a,stage:x.until?1-(x.until-s.month)/(B[k].months+(x.delay||0)):1,rot:x.rot||0,x});
- if(x.route){const [from,to]=x.route.map(xy);road(from,to,k==='road'?1.65:.75,x.closed?0xa84439:x.paved?0x59646e:0xcbaa77);
+ if(x.route){const [from,to]=x.route.map(xy);road(from,to,['road','bridge'].includes(k)?1.65:.75,x.closed?0xa84439:x.paved?0x59646e:0xcbaa77,k==='bridge');
  for(const l of [...(x.loads||[]),...(x.until&&s.month<x.started+x.delay?[{start:x.started,eta:x.started+x.delay}]:[])])vehicles.push({path:(l.path||x.path||x.route).map(xy),l})}}
+ for(const l of r.dockLoads||[])vehicles.push({path:l.path.map(xy),l});
+ for(const zone of r.zones||[]){
+ const a=xy(zone.point);sites.push({k:zone.type,a,zone,stage:0});base.set(a[0],H(...a)+.16,a[1]);angle=0;
+ const color={housing:0x72e489,sawmill:0xe3b046,office:0x58c9f4}[zone.type];
+ for(let j of [-1,1]){part(0,color,0,0,j*2,4,.14,.21);part(0,color,j*2,0,0,.21,.14,4)}
+ }
  let i=0;
+ if(r.buildings.warehouse>0&&!sites.some(x=>Math.hypot(...x.a)<3)&&(counts.warehouse||0)<r.buildings.warehouse){
+ sites.push({k:'warehouse',a:[0,0],rot:0,stage:1});counts.warehouse=(counts.warehouse||0)+1
+ }
  for(const [k,n] of Object.entries(r.buildings))for(let j=0;j<Math.min(60,n-(counts[k]||0));j++){
- let a;for(let m=0;m<500;m++){let rad=5.8*Math.sqrt(i+1),b=i++*2.39996;a=[Math.cos(b)*rad,Math.sin(b)*rad];if(k==='port'&&r.portPoint){a=xy(r.portPoint);a[0]+=j*4;break}if(onLand(r,geo(...a))&&sites.every(v=>Math.hypot(v.a[0]-a[0],v.a[1]-a[1])>4))break;if(i>200)i=0}
+ let a;for(let m=0;m<500;m++){let rad=5.8*Math.sqrt(i+1),b=i++*2.39996;a=[Math.cos(b)*rad,Math.sin(b)*rad];if(k==='port'&&r.portPoint){a=xy(r.portPoint);const len=Math.hypot(...a)||1,offset=(j-Math.floor((n-1)/2))*4.6;a=[a[0]-a[1]*offset/len,a[1]+a[0]*offset/len];break}if(onLand(r,geo(...a))&&sites.every(v=>Math.hypot(v.a[0]-a[0],v.a[1]-a[1])>4))break;if(i>200)i=0}
  sites.push({k,a,rot:0,stage:1})}
- sites.forEach(({a,k,rot,stage},j)=>model(k,...a,rot,stage,j));flush(town);
+ sites.forEach(({a,k,rot,stage,zone},j)=>{
+ if(!zone)model(k,...a,rot,stage,j);
+ if(layer){const value=coverage(r,layer,geo(...a));base.set(a[0],H(...a)+.25,a[1]);angle=0;
+ part(1,value>.85?0x26d597:value>.3?0xffb953:0xed5846,0,0,0,5.8,.09,5.8)}
+ });flush(town);
  mini.fillStyle='#327a8a';mini.fillRect(0,0,160,130);mini.drawImage(mask,0,0,160,130);mini.fillStyle='#ffda91';for(let {a} of sites)mini.fillRect(80+a[0]*.625,65+a[1]*.508,3,3);
  coach();
  const pc=r.last.populationChange;
@@ -117,20 +184,43 @@ if(home&&index%3===1){
  const keys=new Set();function down(e){if(e.target.tagName==='SELECT'&&e.code.startsWith('Arrow'))return;if(!lesson&&/^Key[WASDQE]$/.test(e.code))skip();keys.add(e.code);e.stopImmediatePropagation();if(e.code==='KeyR')turn();if(e.code==='Home')home();if(e.code==='Escape')close();if(e.code==='Space'){e.preventDefault();$('#run3').click()}}
  function up(e){keys.delete(e.code)}
  window.addEventListener('keydown',down,true);window.addEventListener('keyup',up);
- function close(dest){closed=true;window.removeEventListener('keydown',down,true);window.removeEventListener('keyup',up);window.removeEventListener('resize',quality);scene.traverse(o=>{o.dispose?.();o.geometry?.dispose();o.material?.dispose()});gl.dispose();root.remove();exit(dest)}
+ function close(dest){closed=true;window.removeEventListener('keydown',down,true);window.removeEventListener('keyup',up);window.removeEventListener('resize',quality);scene.traverse(o=>{o.dispose?.();o.geometry?.dispose();o.material?.dispose()});tile.dispose();gl.dispose();root.remove();exit(dest)}
  $('#back3').onclick=()=>close();$('#map3').onclick=()=>close('world');
  $('#run3').onclick=()=>{playing=!playing;$('#run3').textContent=playing?'Ⅱ':'▶'};
  function advance(){step();if(!s.regions.includes(r)){close('world');return}clock=0;rebuild();show()}
  $('#step3').onclick=advance;
- const dock=$('.dock');for(let k of ['road','housing','water','farm','warehouse','sawmill','port','forestry','mill','bakery','power','school','clinic','factory','quarry','mine','solar','university','garden','fishery','refinery','coalMine','riceFarm','office']){
- const b=B[k];if(!b)continue;const btn=document.createElement('button');btn.dataset.kind=k;btn.innerHTML='<img src="'+facilityThumb(k)+'">'+t(b.ru,b.en);btn.onclick=()=>{key=k;p=null;if(['port','fishery'].includes(k)&&r.portPoint){const [x,z]=xy(r.portPoint);target.set(x,0,z);zoom=45}playing=false;$('#run3').textContent='▶';show()};dock.append(btn)}
+ const dock=$('.dock');
+ // Draw all catalogue views in one orthographic atlas, using the actual models.
+ const catalogue=new T.Scene(),catalogueGroup=new T.Group();
+ catalogue.add(catalogueGroup,new T.HemisphereLight(0xfff4e9,0x889999,2));
+ const lamp=new T.DirectionalLight(0xffe7b9,2.4);lamp.position.set(-5,13,9);catalogue.add(lamp);
+ const ortho=new T.OrthographicCamera(-4.6,4.6,4,-4,.1,60);
+ ortho.position.set(6,8,10);ortho.lookAt(0,1.6,0);catalogue.background=new T.Color(0x28423e);
+ const icons={},buffer=document.createElement('canvas');buffer.width=116;buffer.height=100;
+ gl.setPixelRatio(1);gl.setSize(116,100,false);
+ for(const k of Object.keys(B)){
+  model(k,0,0);flush(catalogueGroup);catalogueGroup.position.y=-Math.max(.28,H(0,0));gl.render(catalogue,ortho);
+  buffer.getContext('2d').drawImage(canvas,0,0);icons[k]=buffer.toDataURL();clear(catalogueGroup)
+ }
+ quality();
+ for(let k of new Set(['road','housing','water','farm','warehouse','sawmill','port','forestry','mill','bakery','power','school','clinic','factory','quarry','mine','solar','university','garden','fishery','refinery','coalMine','riceFarm','office',...Object.keys(B)])){
+ const b=B[k];if(!b)continue;const btn=document.createElement('button');btn.dataset.kind=k;btn.innerHTML='<img src="'+icons[k]+'">'+t(b.ru,b.en);btn.onclick=()=>{zoning=false;zoningSelect.value='';key=k;p=null;if(['port','fishery'].includes(k)&&r.portPoint){const [x,z]=xy(r.portPoint);target.set(x,0,z);zoom=45}playing=false;$('#run3').textContent='▶';show()};dock.append(btn)}
  dock.onwheel=e=>{dock.scrollLeft+=e.deltaY};
  const actions=document.createElement('div');$('section').append(actions);
  function linkButton(title,fn){const b=document.createElement('button');b.textContent=title;b.onclick=fn;actions.append(b)}
  function details(v){
-  actions.replaceChildren();const x=v.x;if(!x)return;
+  actions.replaceChildren();
+ if(layer)$('section p').textContent+=' · '+layers.selectedOptions[0].textContent+' '+Math.round(100*coverage(r,layer,geo(...v.a)))+'%';
+ if(v.zone){
+ const reasons={road:['Нужна дорога ближе 2 км','Road required within 2 km'],capital:['Нет капитала','Capital shortage'],materials:['Нет материалов','Missing materials'],workers:['Нет работников','No workers'],demand:['Нет спроса','No demand'],utilities:['Нужны вода и энергия','Needs water and power'],site:['Нет доступа','No access']};
+ $('section p').textContent=t(...(reasons[v.zone.wait]||['Проверка раз в квартал','Quarterly review']));
+ linkButton(t('Снять зону','Unzone'),()=>{act({type:'clearZone',id:v.zone.id});rebuild();show()});return}
+ const x=v.x;if(!x)return;
+ if(x.type&&x.route)linkButton(t('Снести','Demolish'),()=>{if(!confirm(t('Снести без возврата материалов?','Demolish without refund?')))return;const res=act({type:'demolish',index:r.sites.indexOf(x)});rebuild();show();if(!res.ok)$('section p').textContent=t(res.msg,'Depot or route in use')});
+ if(x.private)$('section p').textContent+=t(' · Частное',' · Private');
   if(x.blocked)$('section p').textContent=t('Склад недоступен. Откройте дорогу.','Depot unreachable. Reopen a road.');
-  if(x.type==='road'&&x.route){
+  if(x.until&&x.route)linkButton(t('Отменить без возврата','Cancel without refund'),()=>{if(confirm(t('Расходы будут списаны','No refund. Continue?'))){act({type:'stopSite',id:x.siteId});rebuild();show()}});
+ if(['road','bridge'].includes(x.type)&&x.route){
    playing=false;$('#run3').textContent='▶';
    const update=pave=>{const result=act({type:'roadStatus',index:r.sites.indexOf(x),pave});rebuild();show();if(!result.ok)$('section p').textContent=t(result.msg,'Check cement and treasury')};
    linkButton(x.closed?t('Открыть','Open'):t('Перекрыть','Close link'),()=>update(false));
@@ -141,22 +231,35 @@ if(home&&index%3===1){
  }
  function show(){actions.replaceChildren();clear(preview);valid=false;const b=B[key];$('section strong').textContent=b?t(b.ru,b.en):r.name;
  let msg=t('WASD или перетаскивание · ПКМ вращает · колесо приближает. Выберите проект внизу.','WASD or drag · right drag rotates · wheel zooms. Choose a project below.');
+ if(!b&&r.food<.95){msg=t('Питание ','Food ')+Math.round(r.food*100)+'%';linkButton(t('Заказать хлеб','Order bread'),()=>{logistics.click();const select=$('dialog select:nth-of-type(2)');select.value='bread';select.onchange()})}
  if(!b&&r.waterCoverage<.95){msg=t('Водоснабжение ','Water supply ')+Math.round(r.waterCoverage*100)+'%';linkButton(t('Насосы','Pumps'),()=>$('[data-kind=water]').click());linkButton(t('Энергия','Energy'),()=>$('[data-kind=solar]').click())}
  if(b){msg='$'+b.cost+' · '+Object.entries(b.materials).map(([g,n])=>t(GOODS[g].ru,GOODS[g].en)+' '+n+'t').join(' · ');
  if(p){const v=plan(r,key,p,rot),missing=Object.keys(b.materials).find(k=>r.stock[k]<b.materials[k]),err=v.error==='occupied'?t('Участок занят','Site occupied'):v.error==='outside'?t('Участок выходит за границу','Footprint outside territory'):v.error?t('Путь пересекает воду','Route crosses water'):missing?t('Не хватает ','Missing ')+t(GOODS[missing].ru,GOODS[missing].en):s.treasury<b.cost+v.cost?t('Недостаточно денег','Insufficient funds'):'';
- valid=!err;msg+=' · '+(err||('$'+(b.cost+v.cost)+' · '+(b.months+v.delay)+t(' мес.',' mo.')));ghost.color.set(valid?0x99ffbb:0xff4433);model(key,...xy(p),rot);flush(preview,ghost)}
+ if(zoning){msg=t('Частный проект · проверка каждые 3 месяца','Private project · checked quarterly');valid=!v.error;if(!valid)msg+=' · '+err}
+ else{valid=!err;msg+=' · '+(err||('$'+(b.cost+v.cost)+' · '+(b.months+v.delay)+t(' мес.',' mo.')))}ghost.color.set(valid?0x99ffbb:0xff4433);model(key,...xy(p),rot);flush(preview,ghost)}
  else msg+=' · '+t('Щёлкните по суше','Click land')}
- $('section p').textContent=msg;$('#confirm3').disabled=!valid;$('#rotate3').disabled=!b;
+ $('section p').textContent=msg;$('#confirm3').textContent=zoning?t('Выделить','Zone'):t('Строить','Build');$('#confirm3').disabled=!valid;$('#rotate3').disabled=!b;
  for(const el of dock.children)el.classList.toggle('active',el.dataset.kind===key)}
  function turn(){rot=1-rot;show()}$('#rotate3').onclick=turn;$('#cancel3').onclick=()=>{key=null;p=null;show()};
- $('#confirm3').onclick=()=>{if(!valid)return;const result=act({type:'build',building:key,point:p,rot});if(result.ok){key=null;p=null;rebuild();show();$('section p').textContent=t('Материалы отправлены. Запустите время ▶','Materials dispatched. Start time ▶');return}$('section p').textContent=result.en&&document.documentElement.lang==='en'?result.en:result.msg};
+ $('#confirm3').onclick=()=>{if(!valid)return;const result=act({type:zoning?'zone':'build',building:key,point:p,rot});if(result.ok){if(zoning){zoning=false;zoningSelect.value='';key=null;p=null;rebuild();show();$('section p').textContent=t('Частный участок зарезервирован','Zone reserved');return}key=null;p=null;rebuild();show();$('section p').textContent=t('Материалы отправлены. Запустите время ▶','Materials dispatched. Start time ▶');return}$('section p').textContent=result.en&&document.documentElement.lang==='en'?result.en:result.msg};
  canvas.oncontextmenu=e=>e.preventDefault();canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(195,Math.max(13,zoom*Math.exp(e.deltaY*.001)))};
  canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,button:e.button,moved:false};canvas.setPointerCapture(e.pointerId)};
  const move=(x,z)=>{target.x+=Math.cos(yaw)*x+Math.sin(yaw)*z;target.z+=-Math.sin(yaw)*x+Math.cos(yaw)*z};
  canvas.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.abs(dx)+Math.abs(dy)<4)return;drag.moved=true;drag.x=e.clientX;drag.y=e.clientY;if(drag.button){yaw-=dx*.008;pitch=Math.max(.2,Math.min(1.48,pitch+dy*.006))}else move(-dx*dist/innerHeight,-dy*dist/innerHeight)};
  canvas.onpointerup=e=>{const d=drag;drag=null;if(!d||d.moved||d.button)return;ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},cam);const h=ray.intersectObject(terrain)[0]?.point;if(!h)return;
- if(!key){let v=sites.slice().sort((a,b)=>Math.hypot(a.a[0]-h.x,a.a[1]-h.z)-Math.hypot(b.a[0]-h.x,b.a[1]-h.z))[0];if(v){target.set(v.a[0],0,v.a[1]);zoom=27;$('section strong').textContent=t(B[v.k].ru,B[v.k].en);$('section p').textContent=t('Рабочие места ','Jobs ')+B[v.k].jobs+' · '+Math.round(v.stage*100)+'%';details(v)}return}
- p=snap?geo(Math.round(h.x/3)*3,Math.round(h.z/3)*3):geo(h.x,h.z);if(['port','fishery'].includes(key)){p=null;if(r.portPoint&&Math.hypot(...xy(r.portPoint).map((v,i)=>v-[h.x,h.z][i]))<15)for(let f=.02;f<.6;f+=.02){const q=r.portPoint.map((v,i)=>v+(r.center[i]-v)*f);if(!plan(r,key,q,rot).error){p=q;break}}}show();if(!p)$('section p').textContent=t('Выберите берег рядом с гаванью','Choose the shore near the harbour')};
+ if(!key){let v=sites.slice().sort((a,b)=>Math.hypot(a.a[0]-h.x,a.a[1]-h.z)-Math.hypot(b.a[0]-h.x,b.a[1]-h.z))[0];if(v&&Math.hypot(v.a[0]-h.x,v.a[1]-h.z)<5){target.set(v.a[0],0,v.a[1]);zoom=27;$('section strong').textContent=t(B[v.k].ru,B[v.k].en);$('section p').textContent=t('Рабочие места ','Jobs ')+B[v.k].jobs+' · '+Math.round(v.stage*100)+'%';details(v)}return}
+ p=snap?geo(Math.round(h.x/3)*3,Math.round(h.z/3)*3):geo(h.x,h.z);
+ if(roadSnap&&!['road','bridge','port','fishery'].includes(key)){
+ let best=10;
+ for(const x of r.sites.filter(x=>x.type==='road'&&x.route&&!x.closed)){
+ const [[ax,az],[bx,bz]]=x.route.map(xy),dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);if(!len)continue;
+ const u=Math.max(0,Math.min(1,((h.x-ax)*dx+(h.z-az)*dz)/(len*len)));
+ for(const side of [-3.25,3.25]){
+ const nx=ax+u*dx-side*dz/len,nz=az+u*dz+side*dx/len,dist=Math.hypot(nx-h.x,nz-h.z);
+ if(dist<best&&!plan(r,key,geo(nx,nz),rot).error){p=geo(nx,nz);best=dist}
+ }
+ }}
+ if(['port','fishery'].includes(key)){p=null;if(r.portPoint&&Math.hypot(...xy(r.portPoint).map((v,i)=>v-[h.x,h.z][i]))<15)for(let f=.02;f<.6;f+=.02){const q=r.portPoint.map((v,i)=>v+(r.center[i]-v)*f);if(!plan(r,key,q,rot).error){p=q;break}}}show();if(!p)$('section p').textContent=t('Выберите берег рядом с гаванью','Choose the shore near the harbour')};
  const trucks=new T.Group();scene.add(trucks);let clock=0;
 let bench=null;
  $('#test').onclick=()=>{
@@ -180,15 +283,16 @@ let bench=null;
  return}
  if(playing&&now>next){advance();next=now+2400}
  move((keys.has('KeyD')-keys.has('KeyA'))*dt*dist*.48,(keys.has('KeyS')-keys.has('KeyW'))*dt*dist*.48);yaw+=(keys.has('KeyE')-keys.has('KeyQ'))*dt;
- focus.lerp(target,1-Math.exp(-dt*10));dist+=(zoom-dist)*(1-Math.exp(-dt*9));cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(dist).add(focus);cam.lookAt(focus);sea.position.y=.07*Math.sin(now*.001);
+ focus.lerp(target,1-Math.exp(-dt*10));dist+=(zoom-dist)*(1-Math.exp(-dt*9));cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(dist).add(focus);cam.lookAt(focus);tile.offset.x=now*.000016;sea.position.y=.07*Math.sin(now*.001);
  if(playing)clock=Math.min(1,1-(next-now)/2400);
- if(playing||vehicles.length||trucks.children.length){clear(trucks);
+ if((playing||vehicles.length||trucks.children.length||s.shipments.length)&&now-hover>85){hover=now;clear(trucks);
  if(playing)for(const q of r.queue.filter(q=>q.route&&q.started+q.delay<=s.month).slice(0,5)){
  const [a,b]=xy(q.point),x=a+Math.cos(now*.001)*2,z=b+Math.sin(now*.001)*2;
  base.set(x,H(x,z),z);angle=now*.001;part(1,blue,0,.46,0,.35,.9,.35);part(3,0xffc54a,0,1,0,.46,.44,.46)}
  if(r.portPoint&&r.buildings.port)for(const sh of s.shipments.filter(v=>v.transport!=='road'&&(v.from===r.id||v.to===r.id)).slice(0,1)){
- const [a,b]=xy(r.portPoint);base.set(a,.25,b);angle=.4;part(0,blue,0,.38,3,2,.8,5);part(0,cream,0,1.2,4.5,1.8,1.5,1.4);part(0,red,0,1,2,1.7,.7,2)}
- for(const {path,l} of vehicles.slice(0,24)){
+ const [a,b]=xy(r.portPoint);const travel=sh.to===r.id?1-(s.month+clock-sh.depart)/Math.max(1,sh.eta-sh.depart):(s.month+clock-sh.depart)/Math.max(1,sh.eta-sh.depart);
+ const offshore=Math.min(30,Math.max(0,travel*30))/Math.max(1,Math.hypot(a,b));base.set(a*(1+offshore),.25,b*(1+offshore));angle=.4;part(0,blue,0,.38,3,2,.8,5);part(0,cream,0,1.2,4.5,1.8,1.5,1.4);part(0,red,0,1,2,1.7,.7,2)}
+ for(const {path,l} of vehicles.slice(0,[8,18,36][$("#quality3").selectedIndex])){
  const frac=Math.max(0,Math.min(1,(s.month-l.start+clock)/(l.eta-l.start)));
  const lengths=path.slice(1).map(([x,z],i)=>Math.hypot(x-path[i][0],z-path[i][1]));
  let remain=(l.out?1-frac:frac)*lengths.reduce((n,v)=>n+v,0),seg=0;
