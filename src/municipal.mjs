@@ -110,3 +110,15 @@ export function service(r,key,point){
  return {length,radius,value:count?(capacity??0):0}
 }
 export const coverage=(r,key,p)=>service(r,key,p).value
+
+// Inherited installations are on the central grid. A built plant only
+// contributes once its feeder reaches the distribution hub.
+export function connectedPlants(r,type,roads){
+ let active=r.buildings[type]||0
+ for(const site of r.sites){
+  if(site.type!==type||!site.route)continue
+  site.blocked=!!site.closed||!roads.to(site.route[0])
+  if(site.blocked)active--
+ }
+ return Math.max(0,active)
+}

@@ -136,3 +136,26 @@ test('a full fuel bin cannot prevent delivery of missing wheat to a mill',async(
  assert.equal(r.stock.wheat,50)
  assert.equal(mill.bin.fuel,3.75)
 })
+test('isolating utility plants removes supply and reconnecting restores it',async()=>{
+ const {connectedPlants}=await import('../src/municipal.mjs')
+ const a=[0,0],b=[.01,0],p=[.011,0],road={type:'road',point:b,route:[a,b]}
+ for(const type of ['water','power','solar','treatment','recycling']){
+  const r={center:a,sites:[road,{type,point:p,route:[b,p]}],buildings:{[type]:2}}
+  road.closed=true
+  assert.equal(connectedPlants(r,type,network(r)),1)
+  road.closed=false
+  assert.equal(connectedPlants(r,type,network(r)),2)
+ }
+})
+test('settled export enters the business accounts once, including across save and load',()=>{
+ const s=make(),r=s.regions[0]
+ assert.ok(act(s,{type:'send',from:r.id,region:r.id,to:'AUS',good:'boards',qty:10,transport:'sea',charter:true}).ok)
+ const paid=r.exportInvoices
+ assert.ok(paid>0)
+ const loaded=restore(serialize(s))
+ tick(loaded)
+ assert.equal(loaded.regions[0].last.goodsExports,paid)
+ tick(loaded)
+ assert.equal(loaded.regions[0].last.goodsExports,0)
+ assert.ok(audit(loaded).moneyRelative<1e-8)
+})

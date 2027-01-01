@@ -22,6 +22,14 @@ export function budgetSheet(root,s,t,act){
  for(const [name,n] of rows){
   const row=element('div',name);row.append(element('output',(n<0?'−':'+')+cash(Math.abs(n))));d.append(row)
  }
+ const goods=k=>s.regions.reduce((n,r)=>n+(r.last[k]||0),0)
+ const trade=element('details')
+ trade.append(element('summary',t('Из чего рассчитан налог на бизнес','Business tax breakdown')))
+ for(const [key,label] of [['goodsExports',t('Экспорт товаров','Goods sold abroad')],['goodsImports',t('Импорт с доставкой','Delivered import costs')],['wages',t('Выплаты работникам','Payroll')],['taxableSurplus',t('Облагаемый остаток','Taxable surplus')]]){
+  const row=element('div',label);row.append(element('output',cash(goods(key))));trade.append(row)
+ }
+ trade.append(element('p',t('Учитываются также продажи внутри страны, экспорт услуг и непокрытые расходы прошлых месяцев. Счета проводятся при оплате.','Includes domestic sales, service exports and prior uncovered costs. Invoices count on payment.')))
+ d.append(trade)
  const rate=element('input');rate.type='number';rate.min=5;rate.max=45;rate.step=.1;rate.required=true;rate.value=(100*s.tax).toFixed(1);rate.id='cityRate'
  const info=element('p')
  rate.oninput=()=>{

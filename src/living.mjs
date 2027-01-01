@@ -97,6 +97,11 @@ export function shipmentPlan(s,a){
 function dispatch(s,a){const plan=shipmentPlan(s,a);s.lastDispatch=plan.ok?{ok:true,qty:plan.quantity,cost:plan.total+plan.freight+plan.tariff,eta:plan.eta}:{ok:false,code:plan.code,msg:plan.msg,en:plan.en};if(!plan.ok)return false;
  const {quantity,fuel,fuelOwner,payer,publicFund,goodsFrom,goodsTo,r,from,to,ship,carrier,sea,lane,reposition,international,freight,tariff,total,eta,back}=plan;
  if(publicFund){const q=pay(s,payer,total+freight+tariff,'treasury','cash');s.last.expenses+=q;s.last.recovery=(s.last.recovery||0)+q;}
+ // Record settled invoices exactly once, including manual orders between ticks.
+ if(international){
+  if(from.region)goodsFrom.exportInvoices=(goodsFrom.exportInvoices||0)+total
+  if(to.region)goodsTo.importInvoices=(goodsTo.importInvoices||0)+total+tariff+freight
+ }
  pay(payer,goodsFrom,total);if(carrier&&carrier!==r){pay(payer,carrier,freight);}else{pay(payer,r,freight*.75,'cash','households');pay(payer,s.bank,freight*.25);}
  if(tariff){pay(payer,s,tariff,'cash','treasury');s.last.income+=tariff;s.last.tariff=(s.last.tariff||0)+tariff;}
  take(s,fuelOwner.stock,'fuel',fuel);goodsFrom.stock[a.good]-=quantity;

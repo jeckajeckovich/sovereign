@@ -1,4 +1,4 @@
-import {coverage as serviceCoverage} from './municipal.mjs';
+import {connectedPlants,coverage as serviceCoverage} from './municipal.mjs';
 import {network} from './district.mjs';
 import {GOODS,BUILDINGS,CROPS,FOOD,GOVERNMENTS} from './foundation-data.mjs';
 import {goods,zeros,add,take,pay,random,note} from './living-world.mjs';
@@ -37,6 +37,9 @@ export function regionTick(s,r,month){initRegional(r);spatialise(r);receive(s,r)
  // Demand-based employment: idle plants do not pay their full installed payroll. Reserve utility
  // staff first, then allocate remaining workers and working capital across actually active capacity.
  const inventoryTarget=(k,b)=>{const out=Object.keys(b.recipe.out)[0];return Math.max(out==='bread'?r.people*.018*4:out==='flour'?Math.max(r.people*.025,r.buildings.bakery*50):Math.max(r.people*.006,b.recipe.rate*r.buildings[k]*3),r.productionTargets?.[out]||0);};
+ const plants={}
+ for(const k of ['water','power','solar','treatment','recycling'])plants[k]=connectedPlants(r,k,roads)
+ r.last.connectedPlants=plants
  const plannedPower=Math.max(1,Math.min(m.jobs,m.workers)*.14+r.people*.012);
  const daylight=clamp(.9-Math.abs(r.center[1])/140,.3,.9);
  const utilization={};
@@ -44,9 +47,9 @@ export function regionTick(s,r,month){initRegional(r);spatialise(r);receive(s,r)
  for(const [k,b] of buildingEntries){
    if(!r.buildings[k]){utilization[k]=0;continue;}
    let u=1;
-   if(k==='solar')u=Math.min(1,plannedPower/Math.max(1,r.buildings.solar*120*daylight));
-   if(k==='power')u=Math.min(1,Math.max(0,plannedPower-r.buildings.solar*120*daylight)/(r.buildings.power*156),r.stock.fuel/Math.max(1,r.buildings.power*12));
-   if(k==='water')u=Math.min(1,desiredWater*1.25/Math.max(1,r.buildings.water*10000*r.water*Math.max(.22,r.condition)*(.55+.45*(prior.powerCoverage??1))));
+   if(k==='solar')u=Math.min(1,plannedPower/Math.max(1,plants.solar*120*daylight));
+   if(k==='power')u=Math.min(1,Math.max(0,plannedPower-plants.solar*120*daylight)/(plants.power*156),r.stock.fuel/Math.max(1,plants.power*12));
+   if(k==='water')u=Math.min(1,desiredWater*1.25/Math.max(1,plants.water*10000*r.water*Math.max(.22,r.condition)*(.55+.45*(prior.powerCoverage??1))));
    if(['farm','riceFarm','garden'].includes(k)){const crop=Object.entries(CROPS).find(([,c])=>c.building===k);if(crop){const [g,c]=crop;u=r.crops[g]||(r.center[1]>=0?c.seasonN:c.seasonS).includes(month)?1:.18;}}
    if(b.recipe){const out=Object.keys(b.recipe.out)[0],n=b.recipe.rate*r.buildings[k];u=Math.min(1,Math.max(0,inventoryTarget(k,b)-r.stock[out])/Math.max(.001,n*b.recipe.out[out]));for(const [g,q] of Object.entries(b.recipe.in))u=Math.min(u,(r.stock[g]+r.sites.reduce((v,x)=>v+(x.type===k?x.bin?.[g]||0:0),0))/Math.max(.001,n*q));}
    if(k==='port')u=Math.min(1,.15+(r.lastPortThroughput||0)/Math.max(1,m.port)); // port jobs follow actual use, not number of inherited piers.
@@ -56,6 +59,7 @@ export function regionTick(s,r,month){initRegional(r);spatialise(r);receive(s,r)
    if(k==='clinic')u=Math.min(1,r.people/Math.max(1,m.health));
    const depositGood={forestry:'timber',mine:'ore',coalMine:'coal',oilfield:'oil',quarry:'stone',copperMine:'copper'}[k];
    if(depositGood&&r.deposits[depositGood]<.1)u=0;
+   if(Object.hasOwn(plants,k))u=plants[k]?u*plants[k]/r.buildings[k]:0
    utilization[k]=clamp(u,0,1);
  }
  const vitalKeys=['power','solar','water'],essentialJobs=vitalKeys.reduce((n,k)=>n+r.buildings[k]*BUILDINGS[k].jobs*utilization[k],0);
@@ -102,18 +106,32 @@ r.food=clamp(eaten/needFood,0,1);r.last.foodCoverage=r.food;r.last.foodSales=foo
  const dwellingUnits=Math.min(r.people,m.housing),housingService=dwellingUnits*15*r.condition;
  const serviceCap=(Math.min(work,r.people*.42)*wage*.65+r.buildings.office*120*nonEssentialFactor*skilled*650)*(.35+.65*r.food)*(.45+.55*util)+housingService;
  const discretionary=Math.max(0,r.households-r.people*12);
- const domestic=pay(r,r,Math.min(discretionary*.32,serviceCap),'households','cash'),exports=serviceExports(s,r,util,skilled,nonEssentialFactor);
+ // Households budget out of disposable earnings. Avoid treating a third
+ // of all inherited savings as repeatable monthly demand.
+ const recurring=wages-tax+(r.lastHouseholdTransfers||0)
+ const disposable=Math.max(0,recurring-foodSales-retail-waterBill)
+ // Spread inherited wealth over the same adult lifetime used in cohort ageing.
+ const drawdown=Math.max(0,openingSavings-r.people*12)/(47*12)
+ const domestic=pay(r,r,Math.min(discretionary,disposable+drawdown,serviceCap),'households','cash'),exports=serviceExports(s,r,util,skilled,nonEssentialFactor);
  r.last.services=domestic+exports.value;r.last.industry=industry;r.last.sales=foodSales+retail+domestic+exports.value+waterBill;
- const revenueTax=pay(r,s,Math.max(0,r.last.sales-wages)*.06,'cash','treasury');r.last.income+=revenueTax;r.last.budget.businessTax=revenueTax;
+ // Cash-basis business tax: paid imports and payroll offset both local
+ // and foreign sales. Carry unused costs across shipment boundaries.
+ const receipts=r.exportInvoices||0,purchases=r.importInvoices||0
+ r.exportInvoices=0;r.importInvoices=0
+ const margin=r.last.sales+receipts-wages-purchases-(r.unrecoveredCosts||0)
+ r.unrecoveredCosts=Math.max(0,-margin)
+ r.last.goodsExports=receipts;r.last.goodsImports=purchases
+ r.last.taxableSurplus=Math.max(0,margin)
+ const revenueTax=pay(r,s,r.last.taxableSurplus*.06,'cash','treasury');r.last.income+=revenueTax;r.last.budget.businessTax=revenueTax;
  // Investor dividends are actual cash remittances, limited to operating surplus and liquidity.
- const surplus=Math.max(0,r.last.sales-wages-revenueTax);for(const [id,investment] of Object.entries(r.investors)){const c=s.countries[id];if(!c)continue;const q=pay(r,c,Math.min(surplus*.06,investment*.005,Math.max(0,r.cash-wages*3)));r.last.dividends=(r.last.dividends||0)+q;}
+ const surplus=Math.max(0,margin-revenueTax);for(const [id,investment] of Object.entries(r.investors)){const c=s.countries[id];if(!c)continue;const q=pay(r,c,Math.min(surplus*.06,investment*.005,Math.max(0,r.cash-wages*3)));r.last.dividends=(r.last.dividends||0)+q;}
  if(r.householdDebt>0&&surplus>0){const available=Math.max(0,r.cash-wages*2),interest=r.householdDebt*.003;
  const paid=pay(r,r,Math.min(available,surplus*.10,interest+r.householdDebt*.008),'cash','households');r.householdDebt=Math.max(0,r.householdDebt-Math.max(0,paid-interest));}
  if(r.businessDebt>0){const interest=r.businessDebt*.004,available=Math.max(0,r.cash-wages*2);const repayment=Math.min(available,interest+r.businessDebt*.005);const paid=pay(r,s.bank,repayment);r.businessDebt=Math.max(0,r.businessDebt-Math.max(0,paid-interest));r.businessArrears=Math.max(0,interest-paid);}
  
 const upkeep=buildingEntries.reduce((n,[k,b])=>n+(r.buildings[k]||0)*b.upkeep*.45,0),done=pay(r,r,upkeep,'cash','households');const repairNeed=Math.max(0,(1-r.condition)*Math.min(3,work*.00008)),repair=done>=upkeep*.98?use('equipment',repairNeed):0;
  r.condition=clamp(r.condition+(done>=upkeep*.98 ? .003 : -.015)-.003+(repairNeed>0?repair/repairNeed*.006:0)-(s.war ? .003 : 0),.22,1);
-const publicCost=r.people*5,publicPaid=pay(s,r,publicCost,'treasury','households');r.last.expenses+=publicPaid;r.last.budget.administration=publicPaid;r.last.unpaid+=publicCost-publicPaid;
+const publicCost=r.people*5,publicPaid=pay(s,r,publicCost,'treasury','households');r.last.expenses+=publicPaid;r.last.budget.administration=publicPaid;r.lastHouseholdTransfers=publicPaid+done;r.last.unpaid+=publicCost-publicPaid;
 for(const [k,l] of Object.entries(r.laws)){const def=LAW[k];if(!def||s.month<l.start)continue;const infra=def.infra?clamp((r.buildings[def.infra]||0)*(def.infra==='housing'?650:def.infra==='clinic'?3500:900)/Math.max(1,r.people),0,1):1;const expense=Math.max(100,r.people*(k==='pension'?3:1.8)),paid=l.repealed?0:pay(s,r,expense,'treasury','households'),cover=infra*paid/expense;r.last.expenses+=paid;r.last.budget[k]=paid;l.coverage=clamp(l.coverage+(cover-l.coverage)/24,0,1);l.progress=clamp(l.progress+(l.coverage-l.progress)/(def.years*12),0,1);if(l.repealed&&l.coverage<.001&&l.progress<.001)delete r.laws[k];}
 const edu=r.laws.education?.progress||0,health=r.laws.health?.progress||0,migration=r.laws.migration?.progress||0;const schooling=Math.min(1,m.school/Math.max(1,d.child)),universities=r.buildings.university*65*factor,training=Math.min(d.adult*.003*edu*schooling+.12*universities,r.people-r.educated);r.educated=clamp(r.educated*(1-.0007)+training,0,r.people);const res=r.buildings.research*90*factor*skilled*util,materials=use('equipment',Math.min(r.stock.equipment,res*.0015));r.researchProgress+=Math.min(res,materials/.0015)*.00008;r.techLevel=clamp(r.techLevel+r.researchProgress*.0002,.05,1.5);r.researchProgress*=.995;
 const homes=r.sites.filter(x=>x.type==='housing');

@@ -17,6 +17,8 @@ export function civic(k,box,tube,part,hut){
  }
  function shed(x,z,w,d,h){
   box(ink,x,h/2,z,w,h,d)
+  for(let i of [-1,1])for(let j=-2;j<=2;j++)box(glass,x+i*w*.5,h*.68,z+j*d*.18,.07,h*.29,d*.14)
+  box(brass,x,h*.91,z+d*.51,w,.09,.19)
   for(let j=-1;j<=1;j++)box(concrete,x+j*w*.31,h*.43,z+d/2,w*.25,h*.83,.13)
   for(let j=-2;j<=2;j++)box(clay,x+w*j*.2,h+.14,z,w*.215,.14,d+.32,.24)
  }
@@ -66,7 +68,7 @@ export function civic(k,box,tube,part,hut){
  case 'cementWorks':for(let i of [-1,1])for(let j of [-1,1])tank(i*.85,j*.81,k==='cementWorks'?3.9:2.2,1.52,k==='cementWorks'?concrete:glass);box(ink,0,2,0,3,.3,.3);break
  case 'treatment':for(let x of [-1,1])for(let z of [-1,1]){tube(concrete,x,.38,z,1.78,.76,1.78);tube(glass,x,.77,z,1.55,.08,1.55);box(ivory,x,.84,z,1.7,.1,.12)}break
  case 'recycling':shed(0,-.78,3.6,1.4,1.55);for(let j=-1;j<=1;j++)box([glass,brass,clay][j+1],j,.51,.91,.87,1,1.4);break
- case 'port':for(let j=-1;j<=1;j++)for(let i=0;i<2;i++)box([glass,brass,clay][j+1],-1.3+i*.89,.49,j*1.15,.8,.86,1.09);box(oak,0,.12,2.3,4,.26,5);for(let i of [0,1]){let z=i*2;for(let a of [-1,1])box(brass,1+a*.71,1.8,z,.2,3.6,.26);box(brass,1,3.6,z,2,.25,.31);box(brass,1,3.8,z+1,.31,.21,3.9);tube(ink,1,2.95,z+2.75,.067,1.65,.067);box(ink,1,2.1,z+2.75,.8,.16,.35)}break
+ case 'port':for(let j of [-1,1])for(let n=0;n<6;n++){tube(ink,j*1.84,.31,n*.8,.16,.43,.16);box(ivory,j*1.94,.18,n*.8,.12,.22,.45)}box(brass,0,.27,2.38,.08,.04,4.5);for(let j=-1;j<=1;j++)for(let i=0;i<2;i++)box([glass,brass,clay][j+1],-1.3+i*.89,.49,j*1.15,.8,.86,1.09);box(oak,0,.12,2.3,4,.26,5);for(let i of [0,1]){let z=i*2;for(let a of [-1,1])box(brass,1+a*.71,1.8,z,.2,3.6,.26);box(brass,1,3.6,z,2,.25,.31);box(brass,1,3.8,z+1,.31,.21,3.9);tube(ink,1,2.95,z+2.75,.067,1.65,.067);box(ink,1,2.1,z+2.75,.8,.16,.35)}break
  case 'fishery':hut(-.55,0,2.6,2,1.5,glass);for(let i=0;i<3;i++){box(oak,1,.1,i,1.1,.23,1.1);tube(brass,1,.45,i,.67,.54,.67)}break
  case 'bridge':for(let i of [-1,1]){box(ink,0,.52,i,4,.14,.12);for(let j=-2;j<=2;j++)box(ink,j,.26,i,.11,.52,.11)}break
  default:return false
