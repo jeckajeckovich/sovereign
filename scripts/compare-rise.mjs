@@ -1,5 +1,6 @@
-import {readFileSync,writeFileSync} from 'node:fs';
-const v3=JSON.parse(readFileSync('docs/foundations-simulation.json')),v4=JSON.parse(readFileSync('docs/rise-simulation.json'));
+import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+const v3=JSON.parse(readFileSync('docs/foundations-simulation.json')),v4=JSON.parse(existsSync('docs/rise-simulation.json')?readFileSync('docs/rise-simulation.json'):gunzipSync(readFileSync('docs/rise-simulation.json.gz')));
 const common=v4.entries.filter(e=>e.i<200).map(e=>[v3.entries.find(a=>a.i===e.i),e]);
 if(common.length!==200||common.some(([a,b])=>!a||a.site!==b.site||a.strategy!==b.strategy||Math.abs(a.initialPop-b.initialPop)>1e-6))throw Error('Unmatched starting cases');
 const median=xs=>{let a=[...xs].sort((x,y)=>x-y),i=Math.floor(a.length/2);return a.length%2?a[i]:(a[i-1]+a[i])/2;};

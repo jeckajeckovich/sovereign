@@ -49,9 +49,11 @@ if qa.exists():
             rel=str(f.relative_to(qa)).replace('\\','/')
             if rel.endswith('.json.gz'): z.writestr(rel[:-3],gzip.decompress(f.read_bytes()))
             else: z.write(f,rel)
-        for name in ['audit-v030.md','testing-rise.md','meridian-rise-replay.json','rise-simulation.json','rise-active-strategy.json','rise-comparison.json','rise-observer.json']:
+        for name in ['audit-v030.md','testing-rise.md','meridian-rise-replay.json','rise-simulation.json','rise-active-strategy.json','rise-comparison.json','rise-observer.json','meridian-migration.json']:
             f=ROOT/'docs'/name
             if f.exists(): z.write(f,name)
+            elif (ROOT/'docs'/(name+'.gz')).exists():
+                z.writestr(name,gzip.decompress((ROOT/'docs'/(name+'.gz')).read_bytes()))
     assets.append(playtest)
 (OUT/'SHA256SUMS.txt').write_text(''.join(f'{digest(f)}  {f.name}\n' for f in assets),encoding='utf8')
 print(archive,archive.stat().st_size,digest(archive))

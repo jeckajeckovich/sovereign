@@ -22,3 +22,6 @@
 - See audit-v030.md, testing-rise.md and data.md for test scope, methods and data licensing.
 
 Zero mandatory cost. No paid hosting, external accounts or services.
+
+## Measured validation
+59/59 automated tests; 300 independent 200-year simulations (720,000 monthly world ticks), 200 matched starting cases versus 0.3. At 100 years median population 1,031 → 29,215 and median model GDP $0.60m → $69.16m; at 200 years 7 → 1 defaults and 126 → 6 campaigns with a fiscal crisis out of the matched 200. The full 300 include 4 defaults by year 200, 116 with worst-region food below 80%, and only one regional center at year 200. No regional/great power or hegemon in the 300. Additional active scripts produced another temporary regional center (rank 109); a viable path to great power remains unproven. Three 25-year interface campaigns, 19 genuine screenshots and imported test saves in the Playtest archive. See docs/testing-rise.md and raw results. Windows CI executable smoke passed on the QA branch; a physical PC test remains necessary.

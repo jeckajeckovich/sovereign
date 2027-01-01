@@ -1,6 +1,6 @@
 import {pathToFileURL} from 'node:url';import fs from 'node:fs';import path from 'node:path';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
-let opt={headless:true};if(process.env.CHROMIUM_MODULE){const c=(await import(process.env.CHROMIUM_MODULE)).default;opt={...opt,args:c.args.filter(a=>a!=='--single-process'&&a!=='--in-process-gpu').concat('--disable-gpu'),executablePath:await c.executablePath()};}
+let opt={headless:true};if(process.env.CHROMIUM_EXECUTABLE)opt={...opt,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']};if(process.env.CHROMIUM_MODULE){const c=(await import(process.env.CHROMIUM_MODULE)).default;opt={...opt,args:c.args.filter(a=>a!=='--single-process'&&a!=='--in-process-gpu').concat('--disable-gpu'),executablePath:await c.executablePath()};}
 const browser=await chromium.launch(opt),root=path.resolve(process.env.PLAYTEST_OUT||'../playtest04');fs.mkdirSync(path.join(root,'screens'),{recursive:true});fs.mkdirSync(path.join(root,'saves'),{recursive:true});
 const file=pathToFileURL(path.resolve('dist/index.html')).href;
 const configs=[{name:'Республика Вердант',id:'island',site:'STP',lon:6.6,lat:.3,w:18,h:18,capital:5000000,origin:'ZWE',model:'mixed'},{name:'Порт Аврора',id:'trade',site:'PAN',lon:-79.55,lat:8.95,w:20,h:20,capital:20000000,origin:'EGY',model:'finance'},{name:'Республика Меридиан II',id:'expansion',site:'AUS',lon:147.1,lat:-43.1,w:30,h:30,capital:10000000,origin:'IDN',model:'logistics'}];

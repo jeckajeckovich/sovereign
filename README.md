@@ -25,3 +25,8 @@ No paid infrastructure. Game estimates are not geopolitical or legal facts.
 
 - [0.3 test report](docs/testing-foundations.md)
 - [200 campaigns, raw data](docs/foundations-simulation.json)
+- [0.4 300-campaign raw results (gzip JSON)](docs/rise-simulation.json.gz)
+- [Matched 0.3/0.4 comparison](docs/rise-comparison.json)
+- [Active policy experiments](docs/rise-active-strategy.json)
+- [Captured screenshots and test saves](docs/playtest/)
+- [2052 Meridian save migration audit](docs/meridian-migration.json)
