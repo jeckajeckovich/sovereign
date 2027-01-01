@@ -1,8 +1,8 @@
 # SOVEREIGN: Road to Supremacy
-**0.6.0 Alpha — Living Settlements**. Modern alternate scenario, 2027.
+**0.6.1 Alpha — The Living World**. Modern alternate scenario, 2027.
 
 ## Играть / Play
-[GitHub Releases](https://github.com/jeckajeckovich/sovereign/releases) — Windows x64 portable ZIP and autonomous HTML when published. Extract all ZIP contents, launch SOVEREIGN.exe. Offline; no account/API. See [launch instructions and caveats](docs/release-notes-0.6.0.md).
+[GitHub Releases](https://github.com/jeckajeckovich/sovereign/releases) — Windows x64 portable ZIP and autonomous HTML when published. Extract all ZIP contents, launch SOVEREIGN.exe. Offline; no account/API. See [launch instructions and caveats](docs/release-notes-0.6.1.md).
 For source checkout: Node.js 22+, Python 3.
 ```sh
 npm ci
