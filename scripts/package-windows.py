@@ -10,13 +10,14 @@ def digest(p):
     with p.open('rb') as f:
         for b in iter(lambda:f.read(1024*1024),b''): h.update(b)
     return h.hexdigest()
-p=argparse.ArgumentParser();p.add_argument('--runtime',type=pathlib.Path);p.add_argument('--stage',type=pathlib.Path,default=OUT/'stage');args=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--runtime',type=pathlib.Path);p.add_argument('--stage',type=pathlib.Path,default=OUT/'stage');p.add_argument('--dev',action='store_true');args=p.parse_args()
 OUT.mkdir(exist_ok=True)
 runtime=args.runtime or OUT/ASSET
 if not runtime.exists():
     urllib.request.urlretrieve(f'https://github.com/electron/electron/releases/download/v{VERSION}/{ASSET}',runtime)
 if digest(runtime)!=EXPECTED: raise SystemExit('Electron SHA-256 mismatch')
-stage=args.stage/'SOVEREIGN-0.6.1'
+version='0.7.0-dev' if args.dev else '0.6.1'
+stage=args.stage/f'SOVEREIGN-{version}'
 if stage.exists(): shutil.rmtree(stage)
 stage.mkdir(parents=True)
 with zipfile.ZipFile(runtime) as z: z.extractall(stage)
@@ -26,16 +27,19 @@ a=res/'app';a.mkdir()
 for f in (ROOT/'desktop').glob('*'):
     if f.is_file(): shutil.copy2(f,a/f.name)
 shutil.copy2(ROOT/'dist/index.html',a/'index.html')
-for src,dest in [(ROOT/'docs/data.md','DATA-LICENSES.md'),(ROOT/'docs/release-notes-0.6.1.md','README-RU-EN.md')]:
+for src,dest in [(ROOT/'docs/data.md','DATA-LICENSES.md'),(ROOT/('docs/nation.md' if args.dev else 'docs/release-notes-0.6.1.md'),'README-RU-EN.md')]:
     if src.exists(): shutil.copy2(src,stage/dest)
 # retain bundled third-party Electron/Chromium licenses
 for mod in ['three','polygon-clipping','splaytree','robust-predicates']:
     for f in (ROOT/'node_modules'/mod).glob('LICENSE*'):
         shutil.copy2(f,stage/(mod+'-'+f.name))
-archive=OUT/'SOVEREIGN-0.6.1-Windows-x64-Portable.zip'
+archive=OUT/f'SOVEREIGN-{version}-Windows-x64-Portable.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
     for f in sorted(stage.rglob('*')):
         if f.is_file(): z.write(f,f.relative_to(stage.parent))
+if args.dev:
+    print(archive,archive.stat().st_size,digest(archive))
+    raise SystemExit(0)
 html=OUT/'SOVEREIGN-0.6.1.html';shutil.copy2(ROOT/'dist/index.html',html)
 assets=[archive,html]
 video=OUT/"gameplay.mp4"

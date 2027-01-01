@@ -1,0 +1,30 @@
+name: Living Nation development check
+on:
+  push:
+    branches: [dev/living-nation]
+    paths: ['src/**','scripts/**','desktop/**','tests/**','.github/workflows/nation-dev.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: python scripts/package-windows.py --dev
+      - shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "release/stage/SOVEREIGN-0.7.0-dev/SOVEREIGN.exe" -ArgumentList "--qa" -PassThru
+          if (!$p.WaitForExit(90000)) { $p.Kill(); throw "Windows smoke timed out" }
+          if ($p.ExitCode -ne 0) { throw "Windows smoke failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOVEREIGN-Windows-x64-dev
+          path: release/SOVEREIGN-0.7.0-dev-Windows-x64-Portable.zip
+          retention-days: 7

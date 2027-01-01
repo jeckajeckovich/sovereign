@@ -1,4 +1,5 @@
-import {plan,footprint} from './district.mjs';
+import {spatialise} from "./freight.mjs";
+import {plan,footprint,distance} from './district.mjs';
 import {GOODS,BUILDINGS,START_YEAR,FINITE,GOVERNMENTS,FOOD} from './foundation-data.mjs';
 import {GEO,canonicalParcel,overlaps,route,landlocked,portPoint,regionAt,inside,ownerAt} from './geography.mjs';
 import {goods,zeros,random,add,take,pay,note,makeWorld,foreignTick,need} from './living-world.mjs';
@@ -17,7 +18,7 @@ raw.pop-=people;raw.area-=area;for(const k of goods){const q=raw.stock[k]*ratio;
 const scale=people>0?Math.max(1,Math.ceil(people/2200)):0;for(const k of ['farm','mill','bakery','power','water','housing','warehouse'])r.buildings[k]=scale;r.buildings.housing=Math.max(initial?1:0,Math.ceil(people/650));r.buildings.port=r.coastal?scale:0;r.buildings.forestry=scale?1:0;r.buildings.sawmill=scale?1:0;r.buildings.clinic=Math.floor(scale/3);
 if(initial){ // Explicit founding endowment transferred from founding fund, goods booked as an initial source.
 const start={wheat:people*.12,flour:people*.035,bread:people*.045,timber:people*.012,boards:people*.025,ore:people*.005,coal:people*.008,steel:people*.015,equipment:people*.006,oil:people*.005,fuel:people*.14,rice:people*.028,vegetables:people*.018,fish:people*.005,water:people*3,stone:Math.max(120,people*.03),cement:Math.max(50,people*.02),fertilizer:Math.max(3,people*.005),electronics:people*.001,medicine:people*.001,arms:people*.001,ammo:people*.003};for(const k of goods)add(s,r.stock,k,start[k]||0);pay(s.bank,r,Math.max(70000,people*500));pay(s.bank,r,Math.max(15000,people*140),'cash','households');}
-initRegional(r);if(!initial){const primary=s.regions[0];if(primary){r.policy={...primary.policy,source:p.owner};r.name=GEO[p.owner].name+' / '+(s.regions.length+i+1);}}if(initial&&r.buildings.farm)r.crops.wheat={remaining:2,potential:Math.min(r.area*24,r.buildings.farm*900)*r.soil,quality:.8,months:2};return r;}
+initRegional(r);spatialise(r,true);if(!initial){const primary=s.regions[0];if(primary){r.policy={...primary.policy,source:p.owner};r.name=GEO[p.owner].name+' / '+(s.regions.length+i+1);}}if(initial&&r.buildings.farm)r.crops.wheat={remaining:2,potential:Math.min(r.area*24,r.buildings.farm*900)*r.soil,quality:.8,months:2};return r;}
 function acquire(s,p,decision,initial=false){const seller=s.countries[p.sovereign];if(!seller||!s.countries[p.owner]||s.countries[p.owner].area+1e-5<p.area||s.treasury<decision.amount||s.parcels.some(x=>overlaps(x,p))||s.regions.length+p.parts.length>80)return false;if(decision.mode!=='sandbox'&&seller.pop<0)return false;
 pay(s,seller,decision.amount,'treasury','treasury');const regions=p.parts.map((part,i)=>newRegion(s,p,part,i,initial));for(const r of regions)s.regions.push(r);s.parcels.push({...p,mode:decision.mode,until:decision.mode==='lease'?s.month+decision.years*12:null,regions:regions.map(r=>r.id)});note(s,'territory','Договор: '+GEO[p.owner].ru+' · '+p.area.toFixed(1)+' км²','Territory '+GEO[p.owner].name+' · '+p.area.toFixed(1)+' km²');return true;}
 export function createGame({parcel,mode='sandbox',name='New Sovereign',flag='#d4af64',seed=1,amount,years=30,capital,settlers=0,difficulty='standard',government='parliamentary',language='ru',currency='SD',short,flagSymbol='★',constitution='Basic charter',crises=1,wars=true}={}){parcel=canonicalParcel(parcel);if(!parcel)throw Error('Select land');const s={version:VERSION,month:0,rng:seed>>>0,next:1,nation:{name:String(name).slice(0,60)||'New Sovereign',short:String(short||name).slice(0,15),flag:/^#[0-9a-f]{6}$/i.test(flag)?flag:'#d4af64',flagSymbol:String(flagSymbol).slice(0,4),government:Object.hasOwn(GOVERNMENTS,government)?government:'parliamentary',language:['ru','en'].includes(language)?language:'ru',currency:String(currency).slice(0,8),constitution:String(constitution).slice(0,120),status:['purchase','independence'].includes(mode)?'independent':mode==='sandbox'?'disputed':mode},treasury:0,debt:0,bank:{cash:1e13},countries:makeWorld(),regions:[],parcels:[],ships:[],shipyards:[],shipments:[],foreignShipments:[],contracts:[],treaties:[],events:[],history:[],ledger:{source:zeros(),sink:zeros(),initial:zeros(),money:0},tax:.15,war:null,blockade:0,default:false,everDefault:false,last:{income:0,expenses:0,trade:0},tradeValue:0,tradeDelivered:0,tech:.1,recognitions:0};s.difficulty=['easy','standard','hard','realistic'].includes(difficulty)?difficulty:'standard';s.settings={crises:clamp(Number(crises)||0,0,2),wars:!!wars};initState(s);const d=offerParcel(s,parcel,mode,amount??parcel.cost*1.5,years);if(d.result!=='accepted')throw Error('Territorial offer not accepted: '+d.result);
@@ -117,6 +118,17 @@ export function treatyQuote(s,a){
 }
 function result(ok,msg){return {ok,msg};}
 function applyAction(s,a){const r=a.region?byRegion(s,a.region):s.regions[0],c=s.countries[a.partner];switch(a.type){
+case 'roadStatus':{
+ const link=r?.sites[a.index];
+ if(!link?.route||link.type!=='road')return result(false,'Дорога не найдена');
+ if(a.pave===true){
+  if(link.paved)return result(false,'Дорога уже улучшена');
+  const tons=Math.ceil(distance(r,...link.route)*3)+1;
+  if(r.stock.cement<tons||s.treasury<tons*300)return result(false,'Недостаточно цемента или денег');
+  take(s,r.stock,'cement',tons);pay(s,r,tons*300,'treasury','households');link.paved=true;
+ }else link.closed=!link.closed;
+ return result(true,'Статус дороги изменён');
+}
 case 'stopSite':{
  const x=r?.queue.find(q=>q.siteId===a.id&&q.route);if(!x)return result(false,'Проект не найден');
  for(const [k,n] of Object.entries(x.cargo||{}))take(s,x.cargo,k,n);r.queue.splice(r.queue.indexOf(x),1);return result(true,'Работы остановлены. Расходы списаны');}

@@ -14,7 +14,48 @@ export function plan(r,k,p,rot=0){
  if(222*cos*Math.abs(x.point[0]-p[0])<a+w&&222*Math.abs(x.point[1]-p[1])<b+h)return {error:'occupied'};
  }
  const straight=(a,b)=>Array.from({length:33},(_,i)=>[a[0]+(b[0]-a[0])*i/32,a[1]+(b[1]-a[1])*i/32]).every(q=>onLand(r,q));
- const origins=[{point:r.center,length:0},...r.sites.filter(x=>x.type==='road'&&x.route)];
- const routes=origins.filter(x=>straight(x.point,p)).map(x=>{const gap=distance(r,x.point,p),length=(x.length||0)+gap;return {route:[x.point,p],gap,length,delay:Math.ceil((x.length||0)/30+gap/6),cost:Math.ceil(gap*(k==='road'?1100:150)+(x.length||0)*30)}});
+ const origins=network(r).nodes;
+ const routes=origins.filter(x=>straight(x.point,p)).map(x=>{const gap=distance(r,x.point,p),length=(x.length||0)+gap;return {path:[...x.path,p],route:[x.point,p],gap,length,delay:Math.ceil(x.time+gap/6),cost:Math.ceil(gap*(k==='road'?1100:150)+(x.length||0)*30)}});
  return routes.sort((a,b)=>a.cost-b.cost)[0]||{error:'crossing'};
+}
+
+// Split completed links at geometric junctions, then route by expected travel time.
+// The regional depot is the root. A spur does not create a second source of goods.
+export function network(r){
+ const links=r.sites.filter(x=>x.type==='road'&&x.route&&!x.closed).map(x=>({...x,t:[0,1]}));
+ const key=p=>p.map(n=>n.toFixed(8)).join(',');
+ const graph=new Map(),diff=(a,b)=>a.map((n,i)=>n-b[i]),cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+ const edge=(a,b,road)=>{
+  const k=key(a);if(!graph.has(k))graph.set(k,[]);
+  const length=distance(r,a,b);
+  graph.get(k).push({b,length,time:length/(road.paved?30:12),cap:road.paved?220:105});
+ };
+ links.forEach(({route:[a,b],t},i)=>{
+  const ab=diff(b,a);
+  for(const other of links.slice(i+1)){
+   const [c,d]=other.route,cd=diff(d,c),den=cross(ab,cd);if(Math.abs(den)<1e-13)continue;
+   const ca=diff(c,a),u=cross(ca,cd)/den,v=cross(ca,ab)/den;
+   if(u>=0&&u<=1&&v>=0&&v<=1){t.push(u);other.t.push(v)}
+  }
+ });
+ for(const link of links){
+  const [a,b]=link.route;let prev=a;
+  for(const t of link.t.sort((x,y)=>x-y)){
+   const p=a.map((n,i)=>n+t*(b[i]-n));
+   if(key(prev)!==key(p)){edge(prev,p,link);edge(p,prev,link)}prev=p
+  }
+ }
+ const start={point:r.center,length:0,time:0,cap:Infinity,path:[r.center]};
+ const best=new Map([[key(r.center),start]]),open=[start];
+ while(open.length){
+  const u=open.sort((a,b)=>b.time-a.time).pop();
+  if(u!==best.get(key(u.point)))continue;
+  for(const e of graph.get(key(u.point))||[]){
+   const k=key(e.b),time=u.time+e.time;
+   if(best.has(k)&&best.get(k).time<=time)continue;
+   const next={point:e.b,time,length:u.length+e.length,cap:Math.min(u.cap,e.cap),path:[...u.path,e.b]};
+   best.set(k,next);open.push(next)
+  }
+ }
+ return {nodes:[...best.values()],to:p=>best.get(key(p))}
 }

@@ -1,3 +1,4 @@
+import {network} from './district.mjs';
 import {GOODS,BUILDINGS,CROPS,FOOD,GOVERNMENTS} from './foundation-data.mjs';
 import {goods,zeros,add,take,pay,random,note} from './living-world.mjs';
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -30,8 +31,8 @@ function serviceExports(s,r,utility,skill,factor){
  }
  s.tradeValue+=value;s.serviceExports=(s.serviceExports||0)+value;s.last.serviceTrade=(s.last.serviceTrade||0)+value;return {value,tourism};
 }
-import {receive,processSites} from './freight.mjs';
-export function regionTick(s,r,month){initRegional(r);receive(s,r);const prior=r.last;r.last={production:zeros(),used:zeros(),income:0,expenses:0,gdp:0,needed:{},budget:{},reasons:[],migration:0,services:0,unpaid:0,dividends:0,householdInvestment:0};const m=regionMetrics(r),d=r.demography,wage=r.wage,openingCash=r.cash,openingSavings=r.households;
+import {receive,processSites,spatialise} from './freight.mjs';
+export function regionTick(s,r,month){initRegional(r);spatialise(r);receive(s,r);const roads=network(r);const prior=r.last;r.last={production:zeros(),used:zeros(),income:0,expenses:0,gdp:0,needed:{},budget:{},reasons:[],migration:0,services:0,unpaid:0,dividends:0,householdInvestment:0};const m=regionMetrics(r),d=r.demography,wage=r.wage,openingCash=r.cash,openingSavings=r.households;
  // Demand-based employment: idle plants do not pay their full installed payroll. Reserve utility
  // staff first, then allocate remaining workers and working capital across actually active capacity.
  const inventoryTarget=(k,b)=>{const out=Object.keys(b.recipe.out)[0];return Math.max(out==='bread'?r.people*.018*4:out==='flour'?Math.max(r.people*.025,r.buildings.bakery*50):Math.max(r.people*.006,b.recipe.rate*r.buildings[k]*3),r.productionTargets?.[out]||0);};
@@ -82,7 +83,7 @@ for(const [k,c] of Object.entries(CROPS)){const n=r.buildings[c.building];if(!n)
 r.soilCondition=clamp(r.soilCondition+.001+(r.laws.environment?.progress||0)*.001,0.4,1);
 for(const [building,k,rate] of [['forestry','timber',100],['mine','ore',180],['coalMine','coal',130],['oilfield','oil',140],['quarry','stone',400],['copperMine','copper',100]]){const q=Math.min(r.deposits[k],r.buildings[building]*rate*utilization[building]*(building==='forestry'?Math.max(f,manual*.28):f));r.deposits[k]-=q;prod(k,q);}
 r.deposits.timber=Math.min(r.area*r.forest*900,r.deposits.timber+r.area*r.forest*.8);if(r.coastal&&r.buildings.fishery){const q=Math.min(r.buildings.fishery*42*staff('fishery'),r.stock.fuel/.06);use('fuel',q*.06);prod('fish',q);}
-for(const [k,b] of recipeEntries){if(!r.buildings[k])continue;const skillFactor=b.skill?Math.min(1,skilled/b.skill):1;const local=processSites(s,r,k,b,b.recipe.rate*f*skillFactor*utilization[k],g=>CROPS[g]?(r.buildings[CROPS[g].building]||0)*CROPS[g].yield*CROPS[g].seed*.85:0);
+for(const [k,b] of recipeEntries){if(!r.buildings[k])continue;const skillFactor=b.skill?Math.min(1,skilled/b.skill):1;const local=processSites(s,r,k,b,b.recipe.rate*f*skillFactor*utilization[k],g=>CROPS[g]?(r.buildings[CROPS[g].building]||0)*CROPS[g].yield*CROPS[g].seed*.85:0,roads);
  output+=local.made;industry+=local.made;inputValue+=local.used;
  let n=b.recipe.rate*Math.max(0,r.buildings[k]-local.count)*f*skillFactor*utilization[k];const out=Object.keys(b.recipe.out)[0],baseTarget=out==='bread'?r.people*.018*4:out==='flour'?Math.max(r.people*.025,r.buildings.bakery*50):Math.max(r.people*.006,b.recipe.rate*r.buildings[k]*3);const target=Math.max(baseTarget,r.productionTargets?.[out]||0);n=Math.min(n,Math.max(0,target-r.stock[out])/b.recipe.out[out]);for(const [g,q] of Object.entries(b.recipe.in)){const reserve=CROPS[g]?(r.buildings[CROPS[g].building]||0)*CROPS[g].yield*CROPS[g].seed*.85:0;n=Math.min(n,Math.max(0,r.stock[g]-reserve)/q);}if(n<b.recipe.rate*r.buildings[k]*f*utilization[k]*.6)r.last.reasons.push(k+': input/skill');for(const [g,q] of Object.entries(b.recipe.in))use(g,n*q);for(const [g,q] of Object.entries(b.recipe.out))prod(g,n*q,true);}
 const demand=r.people*.018*r.ration,needFood=Math.max(.001,r.people*.018);let eaten=0,foodSales=0;for(const [g,ratio] of Object.entries(FOOD)){const seedReserve=CROPS[g]?Math.min(r.stock[g],(r.buildings[CROPS[g].building]||0)*CROPS[g].yield*CROPS[g].seed*.85):0;const q=Math.min(Math.max(0,r.stock[g]-seedReserve),Math.max(0,demand-eaten)/ratio);const unit=r.price[g]*.7;const affordable=Math.min(q,r.households/Math.max(.01,unit));const purchased=use(g,affordable,false);eaten+=purchased*ratio;foodSales+=pay(r,r,purchased*unit,'households','cash');}
@@ -115,7 +116,10 @@ const living=clamp(Math.min(r.food,r.waterCoverage,r.housingCoverage),0,1);
  const naturalDeaths=d.child*.00013+d.adult*.00024+d.elder*.00225;
  const deaths=Math.min(r.people,Math.max(0,naturalDeaths*(1-health*.18)+r.people*((1-r.food)*.0026+(1-r.waterCoverage)*.0008+(s.war ? .0008 : 0))));
  let immigration=0,emigration=0;
- const vacancies=Math.max(0,m.jobs-m.workers),housingFree=Math.max(0,m.housing-r.people);
+ // Only funded vacancies can support migration. Compare payroll against active
+ // demand, not nameplate capacity of idle and seasonal businesses.
+ const funded=Math.min(desired,openingCash/wage);
+ const vacancies=Math.max(0,funded-m.workers),housingFree=Math.max(0,m.housing-r.people);
  const costIndex=clamp(Object.keys(FOOD).reduce((n,k)=>n+r.price[k]/GOODS[k].price,0)/Object.keys(FOOD).length,.55,2.8);
  const source=s.countries[r.policy.source]||s.countries[r.owner],annual=source?.gdp/Math.max(1,source?.pop||1)||1500;
  const netWage=wage*(1-s.tax)/costIndex,sourceWage=Math.max(70,annual*.48/12);
@@ -129,8 +133,15 @@ const living=clamp(Math.min(r.food,r.waterCoverage,r.housingCoverage),0,1);
   immigration=sourceMigrant(s,r,m,labor+family+student);
   if(immigration>0){const key=source.id,flow=r.migrationFlows[key]??={labour:0,family:0,student:0,departed:0};const combined=labor+family+student;flow.labour+=immigration*labor/combined;flow.family+=immigration*family/combined;flow.student+=immigration*student/combined;}
  }
- if(living<.75||r.employment<Math.min(m.workers,m.jobs)*.45){const origin=s.countries[r.owner];emigration=Math.min(d.adult*.006,r.people*Math.max(1-living,1-r.employment/Math.max(1,m.workers))*.003);const ratio=emigration/Math.max(1,r.people);origin.pop+=emigration;pay(r,origin,r.households*ratio,'households','households');r.educated*=1-ratio;const flow=r.migrationFlows[origin.id]??={labour:0,family:0,student:0,departed:0};flow.departed+=emigration;}
- adjustPopulation(s,r,births,deaths,immigration,emigration);const natural=r.laws.citizenship?.progress||0;const nat=Math.min(r.demography.residents,r.demography.residents*natural/60);r.demography.citizens+=nat;r.demography.residents-=nat;r.last.migration=immigration-emigration;r.stability=clamp(r.stability+(.65*r.food+.2*r.housingCoverage+.15*r.waterCoverage-.82)*.009-(s.war ? .009 : 0),.05,1);
+ const payrollGap=1-work/Math.max(.001,Math.min(desired,m.workers));
+ const coverage=desired>0?payrollGap:1;
+ r.payrollHistory??=[];r.payrollHistory.push(coverage);
+ if(r.payrollHistory.length>6)r.payrollHistory.shift();
+ const unpaidShare=sum(r.payrollHistory)/r.payrollHistory.length;
+ const unmetNeeds=1-living;
+ r.last.migrationFactors={...r.last.migrationFactors,unpaidShare,unmetNeeds,workers:m.workers,desired,funded};
+ if(living<.75||unpaidShare>.55){const origin=s.countries[r.owner];emigration=Math.min(d.adult*.006,r.people*Math.max(unmetNeeds,unpaidShare)*.003);const ratio=emigration/Math.max(1,r.people);origin.pop+=emigration;pay(r,origin,r.households*ratio,'households','households');r.educated*=1-ratio;const flow=r.migrationFlows[origin.id]??={labour:0,family:0,student:0,departed:0};flow.departed+=emigration;}
+ r.last.populationChange={births,deaths,immigration,emigration};adjustPopulation(s,r,births,deaths,immigration,emigration);const natural=r.laws.citizenship?.progress||0;const nat=Math.min(r.demography.residents,r.demography.residents*natural/60);r.demography.citizens+=nat;r.demography.residents-=nat;r.last.migration=immigration-emigration;r.stability=clamp(r.stability+(.65*r.food+.2*r.housingCoverage+.15*r.waterCoverage-.82)*.009-(s.war ? .009 : 0),.05,1);
 if(r.army){const armyCost=r.army*(s.war?125:55),paid=pay(s,r,armyCost,'treasury','households');r.last.expenses+=paid;r.last.budget.defense=paid;r.last.unpaid+=armyCost-paid;const fuel=use('fuel',r.army*(s.war ? .035 : .007)),food=use('bread',r.army*.012,false),ammo=use('ammo',r.army*(s.war ? .009 : .001)),med=use('medicine',r.army*(s.war ? .0008 : .0001));if(paid<armyCost*.8||s.war&&(fuel<r.army*.02||food<r.army*.01||ammo<r.army*.005||med<r.army*.0004))r.army=Math.max(0,Math.floor(r.army*(s.war ? .96 : .99)));}
 for(const k of goods){take(s,r.stock,k,r.stock[k]*GOODS[k].spoil*.35);const reference=(r.last.used[k]||0)+(FOOD[k]?r.people*.005:k==='water'?r.people*2:r.people*.0005);r.price[k]=GOODS[k].price*clamp(1+(reference*4-r.stock[k])/Math.max(1,reference*4)*.7,.55,2.8);}
 const stockTotal=goods.filter(k=>k!=='water').reduce((n,k)=>n+r.stock[k],0);if(stockTotal>m.storage)for(const k of goods)if(k!=='water')take(s,r.stock,k,r.stock[k]*(stockTotal-m.storage)/stockTotal*.25);const tank=Math.max(2000,r.buildings.water*18000);if(r.stock.water>tank)take(s,r.stock,'water',r.stock.water-tank);

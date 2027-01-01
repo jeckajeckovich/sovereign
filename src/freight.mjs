@@ -1,3 +1,4 @@
+import {distance,plan} from './district.mjs';
 // Local depots and loads remain inside the world material ledger.
 import {BUILDINGS,GOODS} from './foundation-data.mjs';
 import {take,add} from './living-world.mjs';
@@ -15,13 +16,18 @@ export function receive(s,r){
   for(const k in x.bin)take(s,x.bin,k,x.bin[k]*GOODS[k].spoil*.35);
  }
 }
-export function processSites(s,r,k,b,rate,reserve){
+export function processSites(s,r,k,b,rate,reserve,roads){
  let made=0,used=0,count=0;
  for(const x of r.sites){
   if(x.type!==k||!x.route)continue;
   count++;x.bin??={};x.loads??=[];x.output=0;
-  const months=Math.max(1,Math.ceil(x.length/8)),max=100+25*r.buildings.road;
-  const ship=(cargo,out)=>{if(Object.values(cargo).some(v=>v>0))x.loads.push({cargo,out,start:s.month,eta:s.month+months})};
+  const link=roads.to(x.route[0]);
+  x.blocked=!link;
+  if(!link)continue;
+  const gap=distance(r,...x.route);
+  const months=Math.max(1,Math.ceil(link.time+gap/8)),max=Math.min(link.cap,100+25*r.buildings.road)*r.condition;
+  const path=[...link.path,x.point];
+  const ship=(cargo,out)=>{if(Object.values(cargo).some(v=>v>0))x.loads.push({cargo,out,path,start:s.month,eta:s.month+months})};
   let n=Math.min(rate,max/Object.values(b.recipe.out).reduce((a,v)=>a+v,0));
   for(const [g,q] of Object.entries(b.recipe.in))n=Math.min(n,(x.bin[g]||0)/q);
   const cargo={};
@@ -39,4 +45,33 @@ export function processSites(s,r,k,b,rate,reserve){
   if(scale>0){for(const [g,q] of inputs){batch[g]=Math.min(r.stock[g],q*scale);r.stock[g]-=batch[g]}ship(batch,false)}
  }
  return {made,used,count};
+}
+
+// Materialise legacy recipe counts as depots. No new goods, roads or jobs.
+// Non-spatial facilities share the old town depot if space runs out.
+export function spatialise(r,occupied=false){
+ const remaining={...r.buildings};
+ for(const x of r.sites)if(x.route)remaining[x.type]--;
+ let slot=0;
+ for(const [type,b] of Object.entries(BUILDINGS)){
+  if(!b.recipe)continue;
+  for(let j=0;j<remaining[type];j++){
+   const site=r.sites.find(x=>x.type===type&&!x.route)||{type,built:0};
+   let proposal,point;
+   for(let attempt=0;attempt<12;attempt++){
+    const angle=++slot*2.39996,rad=Math.sqrt(slot)*.62;
+    point=[r.center[0]+Math.cos(angle)*rad/111,r.center[1]+Math.sin(angle)*rad/111];
+    proposal=plan(r,type,point);
+    if(!proposal.error)break
+   }
+   if(proposal.error){point=r.center;proposal={route:[point,point],length:0}}
+   Object.assign(site,{point,route:proposal.route,length:proposal.length,estimated:true,loads:[],bin:{}});
+   if(occupied){
+    const inputs=Object.entries(b.recipe.in).filter(([g])=>g!=="wheat"&&g!=="rice");
+    const batch=Math.min(b.recipe.rate,...inputs.map(([g,q])=>r.stock[g]/q));
+    for(const [g,q] of inputs){const amount=Math.min(r.stock[g],batch*q);r.stock[g]-=amount;site.bin[g]=amount}
+   }
+   if(!r.sites.includes(site))r.sites.push(site)
+  }
+ }
 }
