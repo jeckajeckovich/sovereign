@@ -159,3 +159,20 @@ test('settled export enters the business accounts once, including across save an
  assert.equal(loaded.regions[0].last.goodsExports,0)
  assert.ok(audit(loaded).moneyRelative<1e-8)
 })
+test('overlapping automatic reserve requests never buy the same deficit twice',async()=>{
+ const {supplyRequest}=await import('../src/municipal.mjs')
+ const wants=[]
+ supplyRequest(wants,'steel',50,30)
+ supplyRequest(wants,'steel',30,88)
+ supplyRequest(wants,'steel',0,101)
+ assert.deepEqual(wants,[{k:'steel',qty:50,priority:88}])
+})
+test('municipal projects reserve actual cargo and are routed to valid plots',()=>{
+ const s=make(),r=s.regions[0]
+ assert.ok(act(s,{type:'policy',region:r.id,policy:{autoBuild:true,autoImport:true}}).ok)
+ for(let i=0;i<24&&!r.queue.length;i++)tick(s)
+ const q=r.queue[0]
+ assert.ok(q?.point&&q.route&&q.delay>0)
+ assert.ok(Object.values(q.cargo).some(n=>n>0))
+ assert.ok(audit(s).relative<1e-8)
+})

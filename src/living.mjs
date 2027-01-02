@@ -1,4 +1,4 @@
-import {develop,zone,unload,dray,quay} from './municipal.mjs';
+import {delegatedPlot,supplyRequest,develop,zone,unload,dray,quay} from './municipal.mjs';
 import {spatialise} from "./freight.mjs";
 import {plan,footprint,distance} from './district.mjs';
 import {GOODS,BUILDINGS,START_YEAR,FINITE,GOVERNMENTS,FOOD} from './foundation-data.mjs';
@@ -231,7 +231,7 @@ for(const r of s.regions){
  const m=regionMetrics(r),model=s.nation.economicModel,queued=k=>r.queue.filter(q=>q.building===k).length;
  develop(s,r,m,applyAction);
  const incoming=k=>sum((r.dockLoads||[]).map(v=>v.cargo[k]||0))+sum(s.shipments.filter(sh=>sh.to===r.id&&sh.good===k).map(sh=>sh.qty));
- const wants=[];const addWant=(k,target,priority)=>{const qty=Math.max(0,target-r.stock[k]-incoming(k));if(qty>.1)wants.push({k,qty,priority});};
+ const wants=[];const addWant=(k,target,priority)=>{const qty=Math.max(0,target-r.stock[k]-incoming(k));supplyRequest(wants,k,qty,priority);};
  const reserve=r.policy.reserveMonths;
  // First protect water, fuel and food. Reserve targets reflect bills of materials and actual shortages.
  addWant('fuel',Math.max(4,(r.last.used.fuel||0)*1.2,r.buildings.power*4)*reserve,100*(r.last.powerCoverage<.8?2:1));
@@ -245,8 +245,12 @@ for(const r of s.regions){
  const planned=r.waterCoverage<.95||r.last.industrialWaterCoverage<.9?'water':r.last.powerCoverage<.9?'solar':r.food<.88&&r.stock.wheat<r.people*.04?'farm':
  r.policy.private&&r.buildings.office<Math.max(1,Math.floor(r.people/4500))&&r.last.sales<r.last.wages*1.4?'office':m.housing<r.people*1.12?'housing':r.laws.education&&m.school<r.demography.child*1.0?'school':
  m.jobs<m.workers*1.15||r.buildings.office<Math.max(1,Math.floor(r.people/5000))&&r.policy.private&&r.last.sales<r.last.wages?'office':null;
- const candidates=planned?[[planned,BUILDINGS[planned]]]:[];
+ const candidates=planned&&(r.policy.autoBuild||r.policy.private)?[[planned,BUILDINGS[planned]]]:[];
  for(const [k,b] of candidates)for(const [good,n] of Object.entries(b.materials))addWant(good,n*2,85);
+ const pending={}
+ for(const lot of r.zones||[])if(lot.wait==='materials')
+  for(const [good,n] of Object.entries(BUILDINGS[lot.type].materials))pending[good]=(pending[good]||0)+n
+ for(const [good,n] of Object.entries(pending))addWant(good,n,88)
  for(const [k,d] of Object.entries(r.last.needed))if(k!=='water'&&k!=='fuel')addWant(k,Math.min(2000,d*reserve),70);
  for(const k of ['equipment','boards','steel','fertilizer'])addWant(k,Math.max(8,r.people*.003)*Math.min(reserve,3),30);
  if(r.policy.autoImport&&r.people>0){wants.sort((a,b)=>b.priority-a.priority);
@@ -267,7 +271,9 @@ for(const r of s.regions){
    const b=BUILDINGS[target],vital=['water','solar','housing','farm','school'].includes(target);
    const privateFund=r.policy.private&&model!=='state'&&r.cash>b.cost+Math.max(3000,r.employment*r.wage*3);
    const publicAllowed=r.policy.autoBuild&&s.treasury>b.cost+Math.max(25000,r.people*35);
-   if(privateFund||publicAllowed){const count=privateFund?Math.min(5,1+Math.floor(r.people/12500)):1;for(let i=0;i<count;i++){const reserve=privateFund?Math.max(3000,r.employment*r.wage*3):Math.max(25000,r.people*35);if((privateFund?r.cash:s.treasury)<b.cost+reserve)break;const order=applyAction(s,{type:'build',region:r.id,building:target,private:privateFund});if(!order.ok)break;}}
+   if(privateFund||publicAllowed){const count=privateFund?Math.min(5,1+Math.floor(r.people/12500)):1;for(let i=0;i<count;i++){const reserve=privateFund?Math.max(3000,r.employment*r.wage*3):Math.max(25000,r.people*35);if((privateFund?r.cash:s.treasury)<b.cost+reserve)break;const point=delegatedPlot(r,target)
+   if(!point)break
+   const order=applyAction(s,{type:'build',region:r.id,building:target,point,private:privateFund});if(!order.ok)break;}}
   }
  }
  // Earn revenue on real surplus, with the same cargo/market checks as manual exports.

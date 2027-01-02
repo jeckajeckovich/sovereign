@@ -7,7 +7,7 @@ app.setName('SOVEREIGN');
 if(qa)app.setPath('userData',fs.mkdtempSync(path.join(app.getPath('temp'),'sovereign-qa-')));
 app.whenReady().then(async()=>{
  root=app.getPath('userData');fs.mkdirSync(root,{recursive:true});store=storage(root);
- win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:700,show:false,backgroundColor:'#102124',autoHideMenuBar:true,title:'SOVEREIGN 0.7.0 RC.1',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+ win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:700,show:false,backgroundColor:'#102124',autoHideMenuBar:true,title:'SOVEREIGN 0.7.0 RC.2',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
  const contents=win.webContents;contents.setWindowOpenHandler(()=>({action:'deny'}));contents.on('will-navigate',e=>e.preventDefault());contents.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:/^https?:/i.test(d.url)}));
  contents.on('render-process-gone',(_,d)=>log(JSON.stringify(d)));contents.on('did-fail-load',(_,c,d)=>log(c+' '+d));
  ipcMain.handle('campaign:list',()=>store.list());ipcMain.handle('campaign:load',(_,id)=>store.load(id));ipcMain.handle('campaign:save',(_,id,text)=>{const p=write.then(()=>store.save(id,text));write=p.catch(e=>log(e));return p;});

@@ -17,7 +17,7 @@ export function receive(s,r){
   for(const k in x.bin)take(s,x.bin,k,x.bin[k]*GOODS[k].spoil*.35);
  }
 }
-export function processSites(s,r,k,b,rate,reserve,roads){
+export function processSites(s,r,k,b,rate,reserve,roads,grid){
  let made=0,used=0,count=0;
  for(const x of r.sites){
   if(x.type!==k||!x.route)continue;
@@ -29,7 +29,7 @@ export function processSites(s,r,k,b,rate,reserve,roads){
   const months=Math.max(1,Math.ceil(link.time+gap/8)),max=Math.min(link.cap,100+25*r.buildings.road)*r.condition;
   const path=[...link.path,x.point];
   const ship=(cargo,out)=>{if(Object.values(cargo).some(v=>v>0))x.loads.push({cargo,out,path,start:s.month,eta:s.month+months})};
-  const localUtility=Math.min(coverage(r,'power',x.point),coverage(r,'water',x.point));
+  const localUtility=Math.min(coverage(r,'power',x.point,grid),coverage(r,'water',x.point,grid));
   x.utility=localUtility;
   let n=Math.min(rate*(localUtility>0?1:0),max/Object.values(b.recipe.out).reduce((a,v)=>a+v,0));
   for(const [g,q] of Object.entries(b.recipe.in))n=Math.min(n,(x.bin[g]||0)/q);

@@ -1,4 +1,4 @@
-import {connectedPlants,coverage as serviceCoverage} from './municipal.mjs';
+import {serviceGrid,connectedPlants,coverage as serviceCoverage} from './municipal.mjs';
 import {network} from './district.mjs';
 import {GOODS,BUILDINGS,CROPS,FOOD,GOVERNMENTS} from './foundation-data.mjs';
 import {goods,zeros,add,take,pay,random,note} from './living-world.mjs';
@@ -39,6 +39,7 @@ export function regionTick(s,r,month){initRegional(r);spatialise(r);receive(s,r)
  const inventoryTarget=(k,b)=>{const out=Object.keys(b.recipe.out)[0];return Math.max(out==='bread'?r.people*.018*4:out==='flour'?Math.max(r.people*.025,r.buildings.bakery*50):Math.max(r.people*.006,b.recipe.rate*r.buildings[k]*3),r.productionTargets?.[out]||0);};
  const plants={}
  for(const k of ['water','power','solar','treatment','recycling'])plants[k]=connectedPlants(r,k,roads)
+ const grid=serviceGrid(r,roads)
  r.last.connectedPlants=plants
  const plannedPower=Math.max(1,Math.min(m.jobs,m.workers)*.14+r.people*.012);
  const daylight=clamp(.9-Math.abs(r.center[1])/140,.3,.9);
@@ -92,7 +93,7 @@ for(const [g,c] of Object.entries(CROPS))if(!cropsOut.has(g))collectRaw(s,r,road
 r.soilCondition=clamp(r.soilCondition+.001+(r.laws.environment?.progress||0)*.001,0.4,1);
 for(const [building,k,rate] of [['forestry','timber',100],['mine','ore',180],['coalMine','coal',130],['oilfield','oil',140],['quarry','stone',400],['copperMine','copper',100]]){const q=Math.min(r.deposits[k],r.buildings[building]*rate*utilization[building]*(building==='forestry'?Math.max(f,manual*.28):f));r.deposits[k]-=q;prod(k,q,false,building);}
 r.deposits.timber=Math.min(r.area*r.forest*900,r.deposits.timber+r.area*r.forest*.8);if(r.coastal&&r.buildings.fishery){const q=Math.min(r.buildings.fishery*42*staff('fishery'),r.stock.fuel/.06);use('fuel',q*.06);prod('fish',q,false,'fishery');}
-for(const [k,b] of recipeEntries){if(!r.buildings[k])continue;const skillFactor=b.skill?Math.min(1,skilled/b.skill):1;const local=processSites(s,r,k,b,b.recipe.rate*f*skillFactor*utilization[k],g=>CROPS[g]?(r.buildings[CROPS[g].building]||0)*CROPS[g].yield*CROPS[g].seed*.85:0,roads);
+for(const [k,b] of recipeEntries){if(!r.buildings[k])continue;const skillFactor=b.skill?Math.min(1,skilled/b.skill):1;const local=processSites(s,r,k,b,b.recipe.rate*f*skillFactor*utilization[k],g=>CROPS[g]?(r.buildings[CROPS[g].building]||0)*CROPS[g].yield*CROPS[g].seed*.85:0,roads,grid);
  output+=local.made;industry+=local.made;inputValue+=local.used;
  let n=b.recipe.rate*Math.max(0,r.buildings[k]-local.count)*f*skillFactor*utilization[k];const out=Object.keys(b.recipe.out)[0],baseTarget=out==='bread'?r.people*.018*4:out==='flour'?Math.max(r.people*.025,r.buildings.bakery*50):Math.max(r.people*.006,b.recipe.rate*r.buildings[k]*3);const target=Math.max(baseTarget,r.productionTargets?.[out]||0);n=Math.min(n,Math.max(0,target-r.stock[out])/b.recipe.out[out]);for(const [g,q] of Object.entries(b.recipe.in)){const reserve=CROPS[g]?(r.buildings[CROPS[g].building]||0)*CROPS[g].yield*CROPS[g].seed*.85:0;n=Math.min(n,Math.max(0,r.stock[g]-reserve)/q);}if(n<b.recipe.rate*r.buildings[k]*f*utilization[k]*.6)r.last.reasons.push(k+': input/skill');for(const [g,q] of Object.entries(b.recipe.in))use(g,n*q);for(const [g,q] of Object.entries(b.recipe.out))prod(g,n*q,true);}
 const demand=r.people*.018*r.ration,needFood=Math.max(.001,r.people*.018);let eaten=0,foodSales=0;for(const [g,ratio] of Object.entries(FOOD)){const seedReserve=CROPS[g]?Math.min(r.stock[g],(r.buildings[CROPS[g].building]||0)*CROPS[g].yield*CROPS[g].seed*.85):0;const q=Math.min(Math.max(0,r.stock[g]-seedReserve),Math.max(0,demand-eaten)/ratio);const unit=r.price[g]*.7;const affordable=Math.min(q,r.households/Math.max(.01,unit));const purchased=use(g,affordable,false);eaten+=purchased*ratio;foodSales+=pay(r,r,purchased*unit,'households','cash');}
@@ -118,7 +119,9 @@ r.food=clamp(eaten/needFood,0,1);r.last.foodCoverage=r.food;r.last.foodSales=foo
  // and foreign sales. Carry unused costs across shipment boundaries.
  const receipts=r.exportInvoices||0,purchases=r.importInvoices||0
  r.exportInvoices=0;r.importInvoices=0
- const margin=r.last.sales+receipts-wages-purchases-(r.unrecoveredCosts||0)
+ const upkeep=buildingEntries.reduce((n,[k,b])=>n+(r.buildings[k]||0)*b.upkeep*.45,0),done=pay(r,r,upkeep,'cash','households');
+ r.last.upkeepPaid=done
+ const margin=r.last.sales+receipts-wages-purchases-done-(r.unrecoveredCosts||0)
  r.unrecoveredCosts=Math.max(0,-margin)
  r.last.goodsExports=receipts;r.last.goodsImports=purchases
  r.last.taxableSurplus=Math.max(0,margin)
@@ -129,15 +132,15 @@ r.food=clamp(eaten/needFood,0,1);r.last.foodCoverage=r.food;r.last.foodSales=foo
  const paid=pay(r,r,Math.min(available,surplus*.10,interest+r.householdDebt*.008),'cash','households');r.householdDebt=Math.max(0,r.householdDebt-Math.max(0,paid-interest));}
  if(r.businessDebt>0){const interest=r.businessDebt*.004,available=Math.max(0,r.cash-wages*2);const repayment=Math.min(available,interest+r.businessDebt*.005);const paid=pay(r,s.bank,repayment);r.businessDebt=Math.max(0,r.businessDebt-Math.max(0,paid-interest));r.businessArrears=Math.max(0,interest-paid);}
  
-const upkeep=buildingEntries.reduce((n,[k,b])=>n+(r.buildings[k]||0)*b.upkeep*.45,0),done=pay(r,r,upkeep,'cash','households');const repairNeed=Math.max(0,(1-r.condition)*Math.min(3,work*.00008)),repair=done>=upkeep*.98?use('equipment',repairNeed):0;
+const repairNeed=Math.max(0,(1-r.condition)*Math.min(3,work*.00008)),repair=done>=upkeep*.98?use('equipment',repairNeed):0;
  r.condition=clamp(r.condition+(done>=upkeep*.98 ? .003 : -.015)-.003+(repairNeed>0?repair/repairNeed*.006:0)-(s.war ? .003 : 0),.22,1);
 const publicCost=r.people*5,publicPaid=pay(s,r,publicCost,'treasury','households');r.last.expenses+=publicPaid;r.last.budget.administration=publicPaid;r.lastHouseholdTransfers=publicPaid+done;r.last.unpaid+=publicCost-publicPaid;
 for(const [k,l] of Object.entries(r.laws)){const def=LAW[k];if(!def||s.month<l.start)continue;const infra=def.infra?clamp((r.buildings[def.infra]||0)*(def.infra==='housing'?650:def.infra==='clinic'?3500:900)/Math.max(1,r.people),0,1):1;const expense=Math.max(100,r.people*(k==='pension'?3:1.8)),paid=l.repealed?0:pay(s,r,expense,'treasury','households'),cover=infra*paid/expense;r.last.expenses+=paid;r.last.budget[k]=paid;l.coverage=clamp(l.coverage+(cover-l.coverage)/24,0,1);l.progress=clamp(l.progress+(l.coverage-l.progress)/(def.years*12),0,1);if(l.repealed&&l.coverage<.001&&l.progress<.001)delete r.laws[k];}
 const edu=r.laws.education?.progress||0,health=r.laws.health?.progress||0,migration=r.laws.migration?.progress||0;const schooling=Math.min(1,m.school/Math.max(1,d.child)),universities=r.buildings.university*65*factor,training=Math.min(d.adult*.003*edu*schooling+.12*universities,r.people-r.educated);r.educated=clamp(r.educated*(1-.0007)+training,0,r.people);const res=r.buildings.research*90*factor*skilled*util,materials=use('equipment',Math.min(r.stock.equipment,res*.0015));r.researchProgress+=Math.min(res,materials/.0015)*.00008;r.techLevel=clamp(r.techLevel+r.researchProgress*.0002,.05,1.5);r.researchProgress*=.995;
 const homes=r.sites.filter(x=>x.type==='housing');
- const served=k=>homes.reduce((v,x)=>v+serviceCoverage(r,k,x.point),0);
+ const served=k=>homes.reduce((v,x)=>v+serviceCoverage(r,k,x.point,grid),0);
  const householdCount=Math.max(1,r.buildings.housing);
- const residential=k=>(served(k)+Math.max(0,householdCount-homes.length)*serviceCoverage(r,k,r.center))/householdCount;
+ const residential=k=>(served(k)+Math.max(0,householdCount-homes.length)*serviceCoverage(r,k,r.center,grid))/householdCount;
  r.last.sanitation=(residential('sewer')+residential('waste'))/2;
  r.last.access=Math.min(residential('water'),residential('power'));
  const living=clamp(Math.min(r.food,r.waterCoverage,r.housingCoverage,.85+.15*r.last.access),0,1);

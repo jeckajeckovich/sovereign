@@ -76,23 +76,30 @@ export const utilities={
  sewer:{supply:['treatment'],radius:6},waste:{supply:['recycling'],radius:9}
 }
 // Utility mains follow road rights of way. The final spur belongs to the lot.
-const grids=new WeakMap()
-export function service(r,key,point){
- const {supply,radius}=utilities[key]
- const tag=JSON.stringify(r.sites.map(x=>[x.type,x.point,x.route,x.closed,x.blocked,x.paved]))
- let cache=grids.get(r)
- if(cache?.tag!==tag){
-  cache={tag,roads:network(r),routes:new Map()}
-  grids.set(r,cache)
+// A snapshot is scoped to one simulation step or one map refresh. Never
+// retain a graph on the serialised region or reuse it after construction.
+export function serviceGrid(r,roads=network(r)){
+ const points=new Map(),plants={}
+ for(const k of Object.keys(utilities))plants[k]=[]
+ const counts={}
+ for(const site of r.sites){
+  if(site.point)points.set(site.point,site)
+  counts[site.type]=(counts[site.type]||0)+1
+  if(!site.closed&&!site.blocked)for(const [k,u] of Object.entries(utilities))
+   if(u.supply.includes(site.type))plants[k].push(site)
  }
+ for(const [key,u] of Object.entries(utilities))for(const k of u.supply){
+  const n=r.buildings[k]-(counts[k]||0)
+  if(n>0)plants[key].push({point:r.center,n})
+ }
+ return {points,plants,roads,routes:new Map()}
+}
+export function service(r,key,point,cache=serviceGrid(r)){
+ const {radius}=utilities[key]
  const spur=x=>x?.route&&!['road','bridge'].includes(x.type)?x.route[0]:x?.point||r.center
- const site=r.sites.find(x=>x.point&&distance(r,x.point,point)<.0001)
+ const site=cache.points.get(point)||(point===r.center?null:r.sites.find(x=>x.point&&distance(r,x.point,point)<.0001))
  const end=site?spur(site):r.center
- const plants=r.sites.filter(v=>supply.includes(v.type)&&!v.blocked&&!v.closed)
- for(const k of supply){
-  const n=r.buildings[k]-r.sites.filter(x=>x.type===k).length
-  if(n>0)plants.push({point:r.center,n})
- }
+ const plants=cache.plants[key]
  let length=Infinity,count=0
  for(const plant of plants){
   const from=spur(plant)
@@ -107,9 +114,9 @@ export function service(r,key,point){
  }
  const capacity=key==='water'?r.waterCoverage:key==='power'?r.last.powerCoverage:
   Math.min(1,count*(key==='sewer'?4000:5000)/Math.max(1,r.people))*r.condition
- return {length,radius,value:count?(capacity??0):0}
+ return {length,radius,count,value:count?(capacity??0):0,reason:!plants.length?'source':!Number.isFinite(length)?'link':!count?'range':capacity<.999?'capacity':''}
 }
-export const coverage=(r,key,p)=>service(r,key,p).value
+export const coverage=(r,key,p,grid)=>service(r,key,p,grid).value
 
 // Inherited installations are on the central grid. A built plant only
 // contributes once its feeder reaches the distribution hub.
@@ -121,4 +128,32 @@ export function connectedPlants(r,type,roads){
   if(site.blocked)active--
  }
  return Math.max(0,active)
+}
+
+// Each request is a target inventory, not an additional order.
+export function supplyRequest(wants,k,qty,priority){
+ if(qty<=.1)return
+ const order=wants.find(x=>x.k===k)
+ if(!order)wants.push({k,qty,priority})
+ else{
+  order.qty=Math.max(order.qty,qty)
+  order.priority=Math.max(order.priority,priority)
+ }
+}
+
+// Search connected road nodes first, using the exact same validation as manual placement.
+export function delegatedPlot(r,k){
+ const coast=k==='port'||k==='fishery'
+ if(coast&&!r.portPoint)return null
+ const nodes=network(r).nodes
+ const cos=Math.max(.01,Math.cos(r.center[1]*Math.PI/180))
+ const offset=(r.sites.length+r.queue.length)%nodes.length
+ for(let i=0;i<640;i++){
+  const origin=nodes[(offset+i)%nodes.length].point
+  const radius=.42*Math.sqrt(i+1)
+  const point=coast?r.portPoint.map((v,j)=>v+(r.center[j]-v)*i/1200):
+   [origin[0]+radius*Math.sin(i*2.4)/(111*cos),origin[1]+radius*Math.cos(i*2.4)/111]
+  if(!plan(r,k,point).error)return point
+ }
+ return null
 }
