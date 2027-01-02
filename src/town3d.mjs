@@ -36,20 +36,28 @@ export function town3d(r,s,t,act,step,exit,checkpoint=()=>{}){
  const tile=new T.CanvasTexture(waterTile);tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.repeat.set(31,31);
  // Depth bands sample the same coastline mask as the terrain. No
  // external raster or runtime fetch is needed.
- const ocean=new T.PlaneGeometry(800,800,224,224).rotateX(-pi/2)
- const oceanColors=[],deep=new T.Color(tropical?0x116681:north?0x285373:0x155675)
- const shelf=new T.Color(tropical?0x41c5b4:north?0x61a6a0:0x36afa6),foam=new T.Color(0xd5ede0)
- for(let i=0;i<ocean.attributes.position.count;i++){
-  const x=ocean.attributes.position.getX(i),z=ocean.attributes.position.getZ(i)
+ const ocean=new T.PlaneGeometry(800,800).rotateX(-pi/2)
+ const depthSize=384,depthPixels=new Uint8Array(depthSize*depthSize*4)
+ const deep=new T.Color(tropical?0x116681:north?0x285373:0x155675)
+ const shelf=new T.Color(tropical?0x41c5b4:north?0x61a6a0:0x36afa6),foam=new T.Color(0xd5ede0),sample=new T.Color()
+ for(let i=0;i<depthPixels.length;i+=4){
+  const x=((i/4%depthSize+.5)/depthSize-.5)*800,z=(.5-(Math.floor(i/4/depthSize)+.5)/depthSize)*800
   let depth=1
-  if(Math.max(Math.abs(x),Math.abs(z))<120){
+  if(Math.max(Math.abs(x),Math.abs(z))<118){
    for(const d of [0,3,6,10,16])if(land(x+d,z)||land(x-d,z)||land(x,z+d)||land(x,z-d)){depth=d/20;break}
   }
-  const color=deep.clone().lerp(shelf,1-depth).lerp(foam,Math.max(0,.6-2*depth))
-  oceanColors.push(color.r,color.g,color.b)
+  sample.copy(deep).lerp(shelf,1-depth).lerp(foam,Math.max(0,.6-2*depth))
+  depthPixels[i]=sample.r*255;depthPixels[i+1]=sample.g*255;depthPixels[i+2]=sample.b*255;depthPixels[i+3]=255
  }
- ocean.setAttribute('color',new T.Float32BufferAttribute(oceanColors,3))
- const sea=mesh(ocean,new T.MeshStandardMaterial({map:tile,vertexColors:true,roughness:.42}))
+ const shelfMap=new T.DataTexture(depthPixels,depthSize,depthSize)
+ shelfMap.minFilter=shelfMap.magFilter=T.LinearFilter;shelfMap.needsUpdate=true
+ const waterMaterial=new T.MeshStandardMaterial({map:tile,roughness:.42})
+ waterMaterial.onBeforeCompile=shader=>{
+  shader.uniforms.shelfMap={value:shelfMap}
+  shader.vertexShader='varying vec2 shoreUv;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nshoreUv=uv;')
+  shader.fragmentShader='uniform sampler2D shelfMap; varying vec2 shoreUv;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=texture2D(shelfMap,shoreUv).rgb;')
+ }
+ const sea=mesh(ocean,waterMaterial)
  const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,10),new T.ConeGeometry(.5,1,7),new T.DodecahedronGeometry(.5),new T.ConeGeometry(.707,1,4).rotateY(pi/4)];
  const material=new T.MeshStandardMaterial({flatShading:true}),dummy=new T.Object3D(),vertical=new V(0,1,0);
  let batch=[],base=new V(),angle=0;
@@ -61,7 +69,8 @@ export function town3d(r,s,t,act,step,exit,checkpoint=()=>{}){
   const lists=shapes.map(()=>[[],[]])
   for(const entry of batch){
    const e=entry[2].elements
-   const tiny=lod&&Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10]))<.92
+   const w=Math.hypot(e[0],e[1],e[2]),h=Math.hypot(e[4],e[5],e[6]),d=Math.hypot(e[8],e[9],e[10])
+   const tiny=lod&&(Math.max(w,h,d)<1.06||Math.max(w*h,h*d,w*d)<.4)
    lists[entry[0]][+tiny].push(entry)
   }
   for(const [i,[main,detail]] of lists.entries()){
@@ -313,7 +322,7 @@ if(home&&index%5===1){
  const keys=new Set();function down(e){if(root.querySelector('dialog[open]')){e.stopImmediatePropagation();return}if(e.target.tagName==='SELECT'&&e.code.startsWith('Arrow'))return;if(!lesson&&/^Key[WASDQE]$/.test(e.code))skip();keys.add(e.code);e.stopImmediatePropagation();if(e.code==='KeyR')turn();if(e.code==='Home')home();if(e.code==='Escape')close();if(e.code==='Space'){e.preventDefault();$('#run3').click()}}
  function up(e){keys.delete(e.code)}
  window.addEventListener('keydown',down,true);window.addEventListener('keyup',up);
- function close(dest){closed=true;window.removeEventListener('keydown',down,true);window.removeEventListener('keyup',up);window.removeEventListener('resize',quality);scene.traverse(o=>{o.dispose?.();o.geometry?.dispose();o.material?.dispose()});tile.dispose();gl.dispose();root.remove();exit(dest)}
+ function close(dest){closed=true;window.removeEventListener('keydown',down,true);window.removeEventListener('keyup',up);window.removeEventListener('resize',quality);scene.traverse(o=>{o.dispose?.();o.geometry?.dispose();o.material?.dispose()});tile.dispose();shelfMap.dispose();gl.dispose();root.remove();exit(dest)}
  $('#back3').onclick=()=>close();$('#map3').onclick=()=>close('world');
  $('#run3').onclick=()=>{playing=!playing;$('#run3').textContent=playing?'Ⅱ':'▶'};
  function advance(){step();if(!s.regions.includes(r)){close('world');return}clock=0;rebuild();show()}

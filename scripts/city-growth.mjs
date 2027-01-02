@@ -25,7 +25,10 @@ for(const goal of [10000,25000,50000,100000]){
    if(r.stock[good]>=n)continue
    ready=false;record(good)
    const incoming=s.shipments.some(x=>x.to===r.id&&x.good===good)||r.dockLoads?.some(x=>x.cargo[good])
-   if(!incoming&&!apply({type:'send',from:r.owner,to:r.id,good,qty:n*3,charter:true}).ok)record('import')
+   if(!incoming){
+    const order=apply({type:'send',from:r.owner,to:r.id,good,qty:n*3,charter:true})
+    if(!order.ok)record('import/'+s.lastDispatch.code)
+   }
   }
   if(!ready)return
   const point=delegatedPlot(r,k)
@@ -39,6 +42,7 @@ for(const goal of [10000,25000,50000,100000]){
    const m=regionMetrics(r),f=r.last.migrationFactors
    if(r.last.powerCoverage<.98)project('solar')
    else if(r.waterCoverage<.98||r.last.industrialWaterCoverage<.95)project('water')
+   else if(process.argv.includes('--hubs')&&r.buildings.road<Math.ceil(r.people/7000))project('road')
    else if(m.housing+650*r.queue.filter(q=>q.building==='housing').length<Math.min(goal,r.people*1.15))project('housing')
    else if(r.food<.9)project('farm')
    else if(f.vacancies+r.queue.filter(q=>q.building==='office').length*120<r.people*.05)project('office')
