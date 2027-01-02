@@ -114,7 +114,7 @@ function dispatch(s,a){const plan=shipmentPlan(s,a);s.lastDispatch=plan.ok?{ok:t
 function arrivals(s){const pending=[];for(const sh of s.shipments){if(sh.eta>s.month){pending.push(sh);continue;}const dest=endpoint(s,sh.to),ship=s.ships.find(v=>v.id===sh.ship);if(!dest){s.ledger.sink[sh.good]+=sh.qty;continue;}const cap=sh.sea?Math.max(0,dest.port-(dest.obj.portUsed||0)):sh.qty;const blocked=sh.international&&(s.blockade>0||s.war?.partner===sh.from||s.war?.partner===sh.to);
 if(blocked||cap<.01){sh.eta++;if(ship)ship.busyUntil=Math.max(ship.busyUntil,sh.eta+sh.back);pending.push(sh);continue;}
 const q=Math.min(sh.qty,cap),loss=q*clamp(.002+sh.distance/1800000+GOODS[sh.good].spoil*.15,0,.09);sh.qty-=q;if(sh.sea&&dest.region)unload(s,dest.obj,sh.good,q-loss);else dest.obj.stock[sh.good]+=q-loss;
-if(sh.international){const reg=dest.region?dest.obj:byRegion(s,sh.from);if(reg){const k=dest.region?'importsReceived':'exportsReceived';reg[k]=(reg[k]||0)+q-loss}}dest.obj.portUsed=(dest.obj.portUsed||0)+q;s.ledger.sink[sh.good]+=loss;if(sh.international){s.tradeDelivered+=q-loss;s.tradeValue+=sh.value*q/sh.original;s.last.trade+=q-loss;}
+if(sh.international){const reg=dest.region?dest.obj:byRegion(s,sh.from);if(reg){const k=dest.region?'importsReceived':'exportsReceived';reg[k]=(reg[k]||0)+q-loss}}if(sh.sea)dest.obj.portUsed=(dest.obj.portUsed||0)+q;s.ledger.sink[sh.good]+=loss;if(sh.international){s.tradeDelivered+=q-loss;s.tradeValue+=sh.value*q/sh.original;s.last.trade+=q-loss;}
 if(sh.qty>1e-8){sh.eta++;if(ship)ship.busyUntil=Math.max(ship.busyUntil,sh.eta+sh.back);pending.push(sh);}}
 s.shipments=pending;}
 export function treatyQuote(s,a){
@@ -271,7 +271,10 @@ for(const r of s.regions){
    const b=BUILDINGS[target],vital=['water','solar','housing','farm','school'].includes(target);
    const privateFund=r.policy.private&&model!=='state'&&r.cash>b.cost+Math.max(3000,r.employment*r.wage*3);
    const publicAllowed=r.policy.autoBuild&&s.treasury>b.cost+Math.max(25000,r.people*35);
-   if(privateFund||publicAllowed){const count=privateFund?Math.min(5,1+Math.floor(r.people/12500)):1;for(let i=0;i<count;i++){const reserve=privateFund?Math.max(3000,r.employment*r.wage*3):Math.max(25000,r.people*35);if((privateFund?r.cash:s.treasury)<b.cost+reserve)break;const point=delegatedPlot(r,target)
+   if(privateFund||publicAllowed){const slots=Math.min(8,2+Math.floor(r.people/10000))-r.queue.length
+   const demand=target==='housing'?Math.ceil((r.people*1.12-m.housing)/650):
+     target==='office'?Math.ceil((m.workers*1.15-m.jobs)/b.jobs):1
+   const count=Math.min(slots,Math.max(1,demand),1+Math.floor(r.people/12500));for(let i=0;i<count;i++){const reserve=privateFund?Math.max(3000,r.employment*r.wage*3):Math.max(25000,r.people*35);if((privateFund?r.cash:s.treasury)<b.cost+reserve)break;const point=delegatedPlot(r,target)
    if(!point)break
    const order=applyAction(s,{type:'build',region:r.id,building:target,point,private:privateFund});if(!order.ok)break;}}
   }

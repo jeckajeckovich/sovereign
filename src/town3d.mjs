@@ -1,6 +1,8 @@
 const modelIcons={}
 import {budgetSheet,negotiationSheet} from './city-panels.mjs'
-import {civic} from './architecture.mjs'
+import {regionMetrics} from './regional-economy.mjs'
+import {network} from './district.mjs'
+import {civic,frontage} from './architecture.mjs'
 import {serviceGrid,service,coverage,utilities,quay} from './municipal.mjs'
 import * as T from 'three';
 import {GEO,rings} from './geography.mjs';
@@ -66,21 +68,23 @@ export function town3d(r,s,t,act,step,exit,checkpoint=()=>{}){
  // the prefix with silhouettes, keeping the same geometry and GPU buffers.
  const instanceTint=new T.Color()
  function flush(parent,mat=material,lod=false){
-  const lists=shapes.map(()=>[[],[]])
+  const lists=shapes.map(()=>[[],[],[]])
   for(const entry of batch){
    const e=entry[2].elements
    const w=Math.hypot(e[0],e[1],e[2]),h=Math.hypot(e[4],e[5],e[6]),d=Math.hypot(e[8],e[9],e[10])
    const tiny=lod&&(Math.max(w,h,d)<1.06||Math.max(w*h,h*d,w*d)<.4)
-   lists[entry[0]][+tiny].push(entry)
+   // Preserve the largest roof and wall masses at metropolitan zoom.
+   const core=w*h*d>=2.4||w*d>=8&&h>=.28
+   lists[entry[0]][tiny?2:core?0:1].push(entry)
   }
-  for(const [i,[main,detail]] of lists.entries()){
-   if(!main.length&&!detail.length)continue
-   const o=new T.InstancedMesh(shapes[i],mat,main.length+detail.length)
+  for(const [i,[core,main,detail]] of lists.entries()){
+   if(!core.length&&!main.length&&!detail.length)continue
+   const o=new T.InstancedMesh(shapes[i],mat,core.length+main.length+detail.length)
    let j=0
-   for(const list of [main,detail])for(const v of list){
+   for(const list of [core,main,detail])for(const v of list){
     o.setMatrixAt(j,v[2]);o.setColorAt(j++,instanceTint.setHex(v[1]))
    }
-   o.userData.far=main.length;o.userData.near=j
+   o.userData.skyline=core.length;o.userData.far=core.length+main.length;o.userData.near=j
    o.castShadow=o.receiveShadow=true;parent.add(o)
   }
   batch=[]
@@ -88,7 +92,7 @@ export function town3d(r,s,t,act,step,exit,checkpoint=()=>{}){
  function detailLevel(group,distance){
   const far=distance>[63,97,132][$('#quality3').selectedIndex]
   for(const child of group.children){
-   const size=far?child.userData.far:child.userData.near
+   const size=distance>[115,153,185][$("#quality3").selectedIndex]?child.userData.skyline:far?child.userData.far:child.userData.near
    if(child.count!==size){child.count=size;child.boundingSphere=null;gl.shadowMap.needsUpdate=true}
   }
  }
@@ -155,6 +159,7 @@ export function town3d(r,s,t,act,step,exit,checkpoint=()=>{}){
   if(stage<.67)return
  }
  if(stage<1){for(let a of [-2,2])for(let b of [-1.65,1.65])box(wood,a,1,b,.13,2.3,.13);for(let y of [.55,1.5])box(wood,0,y,1.65,4.4,.13,.12);for(let j=0;j<4;j++)box(0xe7ba77,-.6,.15+j*.18,.6,2.3,.15,.5);if(stage<.25)return}
+ if(stage>=1&&frontage(k,box,tube,part,index,r.people))return;
  if(civic(k,box,tube,part,hut))return;
  if(k==='road'){box(0x777875,0,.05,0,4,.1,3.6);box(cream,0,.14,0,3,.03,.12);return}
  if(k==='garden'){for(let j=-1;j<=1;j++){box(0x487741,j*1.32,.15,0,1.19,.17,3.73);for(let i=-2;i<=2;i++){tube(wood,j*1.32,.52,i*.7,.09,.73,.09);part(3,i%2?0x72a642:0x3d8646,j*1.32,.94,i*.7,.85,1,.78)}}return}
@@ -227,7 +232,7 @@ if(home&&index%5===1){
  let zoning=false,layer='';
  const zoningSelect=selector('zones',[['','Зоны','Zone'],['housing','Жилая','Homes'],['office','Коммерция','Commerce'],['sawmill','Промышленность','Industry']]);
  zoningSelect.onchange=()=>{key=zoningSelect.value||null;zoning=!!key;p=null;playing=false;$('#run3').textContent='▶';show()};
- const layers=selector('services',[['','Слои','Layers'],['water','Вода','Water'],['power','Энергия','Power'],['sewer','Канализация','Sewer'],['waste','Отходы','Waste']]);
+ const layers=selector('services',[['','Слои','Layers'],['water','Вода','Water'],['power','Энергия','Power'],['sewer','Канализация','Sewer'],['waste','Отходы','Waste'],['freight','Грузы','Freight']]);
  layers.onchange=()=>{layer=layers.value;rebuild();show()};
  const logistics=document.createElement('button');logistics.id='orders';logistics.textContent=t('Поставки','Orders');field.append(logistics);
  logistics.onclick=()=>{
@@ -300,10 +305,25 @@ if(home&&index%5===1){
  for(const [k,n] of Object.entries(r.buildings))for(let j=0;j<Math.min(60,n-(counts[k]||0));j++){
  let a;for(let m=0;m<500;m++){let rad=5.8*Math.sqrt(i+1),b=i++*2.39996;a=[Math.cos(b)*rad,Math.sin(b)*rad];if(k==='port'&&r.portPoint){a=xy(r.portPoint);const len=Math.hypot(...a)||1,offset=(j-Math.floor((n-1)/2))*4.6;a=[a[0]-a[1]*offset/len,a[1]+a[0]*offset/len];break}if(onLand(r,geo(...a))&&sites.every(v=>Math.hypot(v.a[0]-a[0],v.a[1]-a[1])>4))break;if(i>200)i=0}
  sites.push({k,a,rot:0,stage:1})}
- const overlay=layer?serviceGrid(r):null
+ const overlay=layer&&layer!=='freight'?serviceGrid(r):null
+ const metric=regionMetrics(r)
+ const roads=layer==='freight'?network(r):null
+ function freight(site){
+  const link=site?.route?roads.to(site.route[0]):null
+  if(site?.closed||site?.route&&!link)return {value:0,label:t('Разрыв дороги','Disconnected road')}
+  const dock=site?.type==='port',factory=B[site?.type]?.recipe&&link
+  const limit=dock?metric.port:factory?Math.min(link.cap,100+25*r.buildings.road)*r.condition:Math.min(500+r.buildings.road*600,r.people*.12+100)
+  const used=dock?r.portUsed:factory?(site.loads||[]).filter(x=>x.start===s.month&&x.out).reduce((a,x)=>a+Object.values(x.cargo).reduce((v,n)=>v+n,0),0):r.roadUsed
+  const label=dock?t('Порт','Port'):factory?t('Отгрузка','Dispatch'):t('Регион · автотранспорт','Regional roads')
+  return {value:limit?1-(used||0)/limit:0,label:label+' '+Math.round(used||0)+' / '+Math.round(limit)+t(' т/мес.',' t/mo')}
+ }
+ for(const v of sites)if(roads)v.freight=freight(v.x)
+ layers.title=roads?freight().label+' · '+t('Красный — нет связи или мало резерва','Red means disconnected or low spare capacity'):''
+ $('.hud b').dataset.city=t('Жильё ','Housing ')+Math.round(r.people)+' / '+metric.housing+t(' · Вакансии ',' · Vacancies ')+Math.round(r.last.migrationFactors?.vacancies||0)+t(' · Стройки ',' · Projects ')+r.queue.length+t(' · Склад ',' · Storage ')+metric.storage+' t'
+
  sites.forEach(({a,k,rot,stage,zone,x},j)=>{
  if(!zone)model(k,...a,rot,stage,j);
- if(layer){const value=coverage(r,layer,x?.point||r.center,overlay);base.set(a[0],H(...a)+.25,a[1]);angle=0;
+ if(layer){const value=roads?freight(x).value:coverage(r,layer,x?.point||r.center,overlay);base.set(a[0],H(...a)+.25,a[1]);angle=0;
  part(1,value>.85?0x26d597:value>.3?0xffb953:0xed5846,0,0,0,5.8,.09,5.8)}
  });flush(town,material,true);
  mini.fillStyle='#327a8a';mini.fillRect(0,0,160,130);mini.drawImage(mask,0,0,160,130);mini.fillStyle='#ffda91';for(let {a} of sites)mini.fillRect(80+a[0]*.625,65+a[1]*.508,3,3);
@@ -314,6 +334,7 @@ if(home&&index%5===1){
  fiscal.style.color=balance<0?'#ffc28c':'#a8e3c1';
  const pc=r.last.populationChange;
  $('.hud b').title=pc?t('Родились / умерли / прибыли / уехали ','Births / deaths / arrivals / departures ')+Object.values(pc).map(v=>v.toFixed(1)).join(' / '):'';
+ $('.hud b').title+='\n'+$('.hud b').dataset.city
  $('.hud b').textContent=(2027+Math.floor(s.month/12))+' · '+(1+s.month%12)+'   $'+Math.round(s.treasury).toLocaleString()+'   '+t('Жители ','People ')+Math.round(r.people)+'   '+t('Работают ','Employed ')+Math.round(r.employment||0)+'   '+t('Еда / вода / ток ','Food / water / power ')+[r.food,r.waterCoverage,r.last.powerCoverage].map(n=>n==null?'—':Math.round(n*100)+'%').join(' / ')+'   '+t('Доски ','Boards ')+Math.floor(r.stock.boards)+' t   '+t('Сталь ','Steel ')+Math.floor(r.stock.steel)+' t';
  }
  const target=new V(),focus=new V();let yaw=.55,pitch=.72,dist=82,zoom=82;
@@ -408,7 +429,8 @@ if(home&&index%5===1){
  function linkButton(title,fn){const b=document.createElement('button');b.textContent=title;b.onclick=fn;actions.append(b)}
  function details(v){
   actions.replaceChildren();
- if(layer){
+ if(layer==='freight')$('section p').textContent+=' · '+v.freight.label
+ else if(layer){
  const info=service(r,layer,v.x?.point||r.center)
  $('section p').textContent+=' · '+layers.selectedOptions[0].textContent+' '+Math.round(100*info.value)+'% · '+(Number.isFinite(info.length)?info.length.toFixed(1)+' / '+info.radius+t(' км',' km'):t('Нет подключения к источнику','No connection to source'))
  if(info.reason==='source')$('section p').textContent+=t(' · Нет работающего источника',' · No active provider')
@@ -510,13 +532,13 @@ let bench=null;
  $('#test').onclick=()=>{
  if(bench)return
  const dialog=document.createElement('dialog');root.append(dialog);
- dialog.innerHTML='<p></p><select><option>100</option><option>500</option><option>1000</option><option>2000</option></select><button>Start</button><button>×</button>';
+ dialog.innerHTML='<p></p><select><option>100</option><option>500</option><option>1000</option><option>2000</option><option>5000</option><option>10000</option></select><button>Start</button><button>×</button>';
  const c=gl.getContext(),ext=c.getExtension('WEBGL_debug_renderer_info');
  dialog.querySelector('p').textContent=t('Тестовые здания · 10 с · ','Test buildings · 10 s · ')+(ext?c.getParameter(ext.UNMASKED_RENDERER_WEBGL):c.getParameter(c.RENDERER));
  dialog.lastElementChild.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
  dialog.querySelector('button').onclick=()=>{
  let n=+dialog.querySelector('select').value;dialog.close();playing=false;$('#run3').textContent='▶';
- const group=new T.Group();scene.add(group);home();zoom=184;
+ const group=new T.Group();scene.add(group);home();zoom=184;cam.far=Math.max(700,Math.sqrt(n)*11);cam.updateProjectionMatrix();scene.fog.density=Math.min(.0045,.8/(Math.sqrt(n)*5.3));
  const cols=Math.ceil(Math.sqrt(n));for(let i=0;i<n;i++)model(['housing','farm','office','clinic','mill'][i%5],(i%cols-(cols-1)/2)*5,(Math.floor(i/cols)-(cols-1)/2)*5,0,1,Math.floor(i/5));
  flush(group,material,true);detailLevel(group,212);town.visible=false;preview.visible=false;trucks.visible=false;gl.shadowMap.needsUpdate=true;
  bench={group,n,start:performance.now(),frames:0,intervals:[]};
@@ -535,7 +557,7 @@ let bench=null;
  ' · P95 '+(times[Math.floor(times.length*.95)]?.toFixed(1)??'—')+' ms · '+gl.info.render.calls+t(' вызовов',' draw calls')+' · '+gl.info.render.triangles+t(' треугольников',' triangles')
  const done=document.createElement('button');done.textContent='OK';done.onclick=()=>result.close()
  result.append(details,done);result.onclose=()=>result.remove();result.showModal()
- gl.shadowMap.needsUpdate=true;clear(bench.group);scene.remove(bench.group);town.visible=preview.visible=trucks.visible=true;bench=null;home()}
+ gl.shadowMap.needsUpdate=true;clear(bench.group);scene.remove(bench.group);town.visible=preview.visible=trucks.visible=true;bench=null;cam.far=700;cam.updateProjectionMatrix();scene.fog.density=.0045;home()}
  return}
  if(playing&&now>next){advance();next=now+2400}
  move((keys.has('KeyD')-keys.has('KeyA'))*dt*dist*.48,(keys.has('KeyS')-keys.has('KeyW'))*dt*dist*.48);yaw+=(keys.has('KeyE')-keys.has('KeyQ'))*dt;

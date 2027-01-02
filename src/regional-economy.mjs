@@ -15,9 +15,9 @@ export function initState(s){s.populationLedger??={initial:Object.values(s.count
 function adjustPopulation(s,r,birth,death,mig=0,emig=0){const d=r.demography;const age1=d.child/(18*12),age2=d.adult/(47*12);d.child+=birth-age1-death*.08;d.adult+=age1-age2-death*.3+mig-emig;d.elder+=age2-death*.62;for(const k of ['child','adult','elder'])d[k]=Math.max(0,d[k]);const total=Math.max(0,r.people+birth-death+mig-emig),raw=d.child+d.adult+d.elder;if(raw>0){const f=total/raw;d.child*=f;d.adult*=f;d.elder*=f;}r.people=total;d.births+=birth;d.deaths+=death;d.immigrants+=mig;d.emigrants+=emig;s.populationLedger.births+=birth;s.populationLedger.deaths+=death;d.citizens=Math.max(0,Math.min(total,d.citizens+birth-death-emig));d.residents=total-d.citizens;}
 function sourceMigrant(s,r,m,wanted){const source=s.countries[r.policy.source]||s.countries[r.owner];if(!source||source.pop<1||wanted<.0001)return 0;const budget=Math.min(s.treasury,r.policy.migrationBudget??0),cost=s.treaties.some(t=>t.partner===source.id&&t.until>s.month&&t.terms.some(x=>x.kind==='visa'))?330:450,n=Math.max(0,Math.min(wanted,source.pop*.0005,budget/cost));if(n<.001)return 0;const ratio=n/source.pop;pay(s,r,n*cost,'treasury','households');r.last.expenses+=n*cost;r.last.budget.migration=(r.last.budget.migration||0)+n*cost;pay(source,r,source.households*ratio,'households','households');source.pop-=n;r.educated+=n*clamp(source.productivity*.14,.07,.55);return n;}
 // Services sell labour and knowledge, with real payment from foreign firms.
-function serviceExports(s,r,utility,skill,factor){
+function serviceExports(s,r,utility,skill,factor,localShare){
  let value=0,tourism=0;if(s.war||s.blockade>0||r.food<.55)return {value,tourism};
- const office=r.buildings.office*120*factor*Math.min(1,skill/.25)*utility,hotel=r.buildings.hotel*90*factor*utility;
+ const office=r.buildings.office*120*factor*Math.min(1,skill/.25)*utility*(1-localShare),hotel=r.buildings.hotel*90*factor*utility;
  const capacity=office*(900+Math.min(1.5,r.techLevel)*1800)+hotel*900;
  if(capacity<=1)return {value,tourism};
  const agreements=new Set(s.treaties.filter(t=>t.until>s.month&&t.terms.some(z=>z.kind==='trade')).map(t=>t.partner));
@@ -30,7 +30,7 @@ function serviceExports(s,r,utility,skill,factor){
  const q=pay(c,r,Math.min(max,left*access));if(q<=0)continue;
  s.monthlyForeignService[id]=(s.monthlyForeignService[id]||0)+q;left-=q;value+=q;tourism+=q*(hotel*900/Math.max(1,capacity));c.tradeValue+=q;
  }
- s.tradeValue+=value;s.serviceExports=(s.serviceExports||0)+value;s.last.serviceTrade=(s.last.serviceTrade||0)+value;return {value,tourism};
+ s.tradeValue+=value;s.serviceExports=(s.serviceExports||0)+value;s.last.serviceTrade=(s.last.serviceTrade||0)+value;return {value,tourism,capacity};
 }
 import {receive,processSites,spatialise,collectRaw} from './freight.mjs';
 export function regionTick(s,r,month){initRegional(r);spatialise(r);receive(s,r);const roads=network(r);const prior=r.last;r.last={production:zeros(),used:zeros(),income:0,expenses:0,gdp:0,needed:{},budget:{},reasons:[],migration:0,services:0,unpaid:0,dividends:0,householdInvestment:0};const m=regionMetrics(r),d=r.demography,wage=r.wage,openingCash=r.cash,openingSavings=r.households;
@@ -105,7 +105,13 @@ r.food=clamp(eaten/needFood,0,1);r.last.foodCoverage=r.food;r.last.foodSales=foo
  // Service capacity includes staffed commerce, transport and administration, and occupied housing.
  const waterBill=pay(r,r,householdWater*GOODS.water.price,'households','cash');
  const dwellingUnits=Math.min(r.people,m.housing),housingService=dwellingUnits*15*r.condition;
- const serviceCap=(Math.min(work,r.people*.42)*wage*.65+r.buildings.office*120*nonEssentialFactor*skilled*650)*(.35+.65*r.food)*(.45+.55*util)+housingService;
+ // Reserve the same paid office hours for domestic clients OR exports.
+ const quality=(.35+.65*r.food)*(.45+.55*util)
+ const officeHours=r.buildings.office*BUILDINGS.office.jobs*nonEssentialFactor
+ const generalWork=Math.max(0,work-officeHours-r.buildings.hotel*BUILDINGS.hotel.jobs*nonEssentialFactor)
+ const baseServices=Math.min(generalWork,r.people*.42)*wage*.65*quality+housingService
+ const localCapacity=officeHours*skilled*650*quality
+
  const discretionary=Math.max(0,r.households-r.people*12);
  // Households budget out of disposable earnings. Avoid treating a third
  // of all inherited savings as repeatable monthly demand.
@@ -113,7 +119,15 @@ r.food=clamp(eaten/needFood,0,1);r.last.foodCoverage=r.food;r.last.foodSales=foo
  const disposable=Math.max(0,recurring-foodSales-retail-waterBill)
  // Spread inherited wealth over the same adult lifetime used in cohort ageing.
  const drawdown=Math.max(0,openingSavings-r.people*12)/(47*12)
- const domestic=pay(r,r,Math.min(discretionary,disposable+drawdown,serviceCap),'households','cash'),exports=serviceExports(s,r,util,skilled,nonEssentialFactor);
+ // Export-oriented firms fill confirmed foreign orders first. Unused shifts return locally.
+ const orders=r.policy.autoTrade?serviceExports(s,r,util,skilled,nonEssentialFactor,0):null
+ const foreignShare=orders?.capacity?clamp(orders.value/orders.capacity,0,1):0
+ const serviceCap=baseServices+localCapacity*(1-foreignShare)
+ const domestic=pay(r,r,Math.min(discretionary,disposable+drawdown,serviceCap),'households','cash')
+ const localShare=localCapacity>0?clamp((domestic-baseServices)/localCapacity,0,1):0
+ const exports=orders||serviceExports(s,r,util,skilled,nonEssentialFactor,localShare)
+ r.last.officeHours={total:officeHours,domestic:officeHours*localShare,exported:exports.capacity?officeHours*(orders?1:1-localShare)*exports.value/exports.capacity:0}
+ r.last.serviceExports=exports.value
  r.last.services=domestic+exports.value;r.last.industry=industry;r.last.sales=foodSales+retail+domestic+exports.value+waterBill;
  // Cash-basis business tax: paid imports and payroll offset both local
  // and foreign sales. Carry unused costs across shipment boundaries.

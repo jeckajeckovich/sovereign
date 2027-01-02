@@ -148,7 +148,17 @@ export function delegatedPlot(r,k){
  const nodes=network(r).nodes
  const cos=Math.max(.01,Math.cos(r.center[1]*Math.PI/180))
  const offset=(r.sites.length+r.queue.length)%nodes.length
- for(let i=0;i<640;i++){
+ // A repeated spiral can miss infill lots permanently when the queue stalls.
+ // After the fast pass, sample the parcel bounds on a low-discrepancy sequence.
+ const outline=r.geometry[0],xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1])
+ const west=Math.min(...xs),south=Math.min(...ys),width=Math.max(...xs)-west,height=Math.max(...ys)-south
+ for(let i=0;i<(coast?640:1280);i++){
+  if(i>=640){
+   const n=i+offset+r.sites.length
+   const point=[west+width*((n*.754877666)%1),south+height*((n*.569840291)%1)]
+   if(!plan(r,k,point).error)return point
+   continue
+  }
   const origin=nodes[(offset+i)%nodes.length].point
   const radius=.42*Math.sqrt(i+1)
   const point=coast?r.portPoint.map((v,j)=>v+(r.center[j]-v)*i/1200):

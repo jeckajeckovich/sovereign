@@ -16,7 +16,7 @@ runtime=args.runtime or OUT/ASSET
 if not runtime.exists():
     urllib.request.urlretrieve(f'https://github.com/electron/electron/releases/download/v{VERSION}/{ASSET}',runtime)
 if digest(runtime)!=EXPECTED: raise SystemExit('Electron SHA-256 mismatch')
-version='0.7.0-dev' if args.dev else '0.7.0-RC.2'
+version='0.7.0-dev' if args.dev else '0.7.0-RC.3'
 stage=args.stage/f'SOVEREIGN-{version}'
 if stage.exists(): shutil.rmtree(stage)
 stage.mkdir(parents=True)

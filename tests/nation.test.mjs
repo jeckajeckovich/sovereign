@@ -176,3 +176,28 @@ test('municipal projects reserve actual cargo and are routed to valid plots',()=
  assert.ok(Object.values(q.cargo).some(n=>n>0))
  assert.ok(audit(s).relative<1e-8)
 })
+
+test('overland imports do not reserve a seaport berth',()=>{
+ const s=createGame({parcel:previewParcel(22.5,58.3,10,10,'EST'),seed:1,capital:5e6}),r=s.regions[0]
+ assert.ok(act(s,{type:'send',from:'EST',to:r.id,region:r.id,qty:20,good:'steel',charter:true}).ok)
+ assert.equal(s.shipments[0].sea,false)
+ tick(s,s.shipments[0].eta)
+ assert.ok(r.importsReceived>0)
+ assert.equal(r.portUsed,0)
+})
+test('service exports and domestic customers share a staffed office shift',()=>{
+ for(const autoTrade of [true,false]){
+  const s=make(),r=s.regions[0]
+  assert.ok(act(s,{type:'policy',region:r.id,policy:{autoTrade}}).ok)
+  assert.ok(act(s,{type:'build',region:r.id,building:'office',point:[r.center[0]+.01,r.center[1]]}).ok)
+  let billed=false
+  for(let m=0;m<18;m++){
+   tick(s)
+   const {total,domestic,exported}=r.last.officeHours
+   assert.ok(domestic>=0&&exported>=0&&domestic+exported<=total+1e-7)
+   billed ||=domestic+exported>0
+  }
+  assert.ok(billed)
+  assert.ok(audit(s).moneyRelative<1e-8)
+ }
+})
